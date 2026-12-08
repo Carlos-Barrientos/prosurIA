@@ -140,6 +140,7 @@ export interface ProjectData {
   demoReminderSent?: boolean;
   complianceChecks: { [key: string]: any };
   securityChecks: { [key: string]: boolean };
+  createdAt?: string;
   updatedAt: string;
 }
 
@@ -313,7 +314,8 @@ export const sanitizeProject = (p: any): ProjectData => {
       human_in_the_loop: Boolean(p.securityChecks?.human_in_the_loop ?? p.security_checks?.human_in_the_loop),
       ip_compliance: Boolean(p.securityChecks?.ip_compliance ?? p.security_checks?.ip_compliance)
     },
-    updatedAt: p.updatedAt || p.updated_at || new Date().toISOString()
+    updatedAt: p.updatedAt || p.updated_at || new Date().toISOString(),
+    createdAt: p.createdAt || p.created_at || ''
   };
 };
 
@@ -399,6 +401,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
 
   const [adminCompanyFilter, setAdminCompanyFilter] = useState<string>('all');
   const [adminCategoryFilter, setAdminCategoryFilter] = useState<string>('all');
+  const [adminSortOrder, setAdminSortOrder] = useState<'oldest' | 'newest' | 'updated'>('oldest');
   const [adminSearch, setAdminSearch] = useState('');
   const [adminActiveTab, setAdminActiveTab] = useState<'projects' | 'users' | 'demos'>('projects');
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
@@ -527,6 +530,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
               demoReminderSent: Boolean(p.compliance_checks?._demoReminderSent),
               complianceChecks: p.compliance_checks,
               securityChecks: p.security_checks,
+              createdAt: p.created_at,
               updatedAt: p.updated_at
             });
           });
@@ -1769,31 +1773,60 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
     return (match && match[2].length === 11) ? `https://www.youtube.com/embed/${match[2]}` : null;
   };
 
-  const filteredProjects = allProjects.filter(p => {
-    if (!p) return false;
-    const matchCompany = adminCompanyFilter === 'all' || p.companyId === adminCompanyFilter;
-    const matchCategory = adminCategoryFilter === 'all' || p.categoryId === adminCategoryFilter;
-    const q = (adminSearch || '').toLowerCase().trim();
-    if (!q) return matchCompany && matchCategory;
+  const getProjectRegisteredTimestamp = (p: ProjectData): number => {
+    if (p.createdAt) {
+      const t = new Date(p.createdAt).getTime();
+      if (!isNaN(t)) return t;
+    }
+    const idMatch = (p.id || '').match(/^proj-(\d{10,})$/);
+    if (idMatch) {
+      const t = parseInt(idMatch[1], 10);
+      if (!isNaN(t)) return t;
+    }
+    const u = new Date(p.updatedAt || 0).getTime();
+    return isNaN(u) ? 0 : u;
+  };
 
-    const titleMatch = (p.title || '').toLowerCase().includes(q);
-    const scopeMatch = (p.scope || '').toLowerCase().includes(q);
-    const dataSourcesMatch = (p.dataSources || '').toLowerCase().includes(q) || (p.dataSourceTypes || []).some(t => t.toLowerCase().includes(q));
-    const membersMatch = Array.isArray(p.members) && p.members.some(m => (m?.name || '').toLowerCase().includes(q));
-    return matchCompany && matchCategory && (titleMatch || scopeMatch || dataSourcesMatch || membersMatch);
-  });
+  const filteredProjects = allProjects
+    .filter(p => {
+      if (!p) return false;
+      const matchCompany = adminCompanyFilter === 'all' || p.companyId === adminCompanyFilter;
+      const matchCategory = adminCategoryFilter === 'all' || p.categoryId === adminCategoryFilter;
+      const q = (adminSearch || '').toLowerCase().trim();
+      if (!q) return matchCompany && matchCategory;
 
-  const filteredUsers = allUsers.filter(u => {
-    if (!u) return false;
-    const matchCompany = adminCompanyFilter === 'all' || u.companyId === adminCompanyFilter;
-    const matchCategory = adminCategoryFilter === 'all' || !u.categoryId || u.categoryId === adminCategoryFilter;
-    const q = (adminSearch || '').toLowerCase().trim();
-    if (!q) return matchCompany && matchCategory;
+      const titleMatch = (p.title || '').toLowerCase().includes(q);
+      const scopeMatch = (p.scope || '').toLowerCase().includes(q);
+      const dataSourcesMatch = (p.dataSources || '').toLowerCase().includes(q) || (p.dataSourceTypes || []).some(t => t.toLowerCase().includes(q));
+      const membersMatch = Array.isArray(p.members) && p.members.some(m => (m?.name || '').toLowerCase().includes(q));
+      return matchCompany && matchCategory && (titleMatch || scopeMatch || dataSourcesMatch || membersMatch);
+    })
+    .sort((a, b) => {
+      if (adminSortOrder === 'updated') {
+        return new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime();
+      }
+      const ta = getProjectRegisteredTimestamp(a);
+      const tb = getProjectRegisteredTimestamp(b);
+      return adminSortOrder === 'oldest' ? ta - tb : tb - ta;
+    });
 
-    const nameMatch = (u.name || '').toLowerCase().includes(q);
-    const emailMatch = (u.email || '').toLowerCase().includes(q);
-    return matchCompany && matchCategory && (nameMatch || emailMatch);
-  });
+  const filteredUsers = allUsers
+    .filter(u => {
+      if (!u) return false;
+      const matchCompany = adminCompanyFilter === 'all' || u.companyId === adminCompanyFilter;
+      const matchCategory = adminCategoryFilter === 'all' || !u.categoryId || u.categoryId === adminCategoryFilter;
+      const q = (adminSearch || '').toLowerCase().trim();
+      if (!q) return matchCompany && matchCategory;
+
+      const nameMatch = (u.name || '').toLowerCase().includes(q);
+      const emailMatch = (u.email || '').toLowerCase().includes(q);
+      return matchCompany && matchCategory && (nameMatch || emailMatch);
+    })
+    .sort((a, b) => {
+      const ta = new Date(a.registeredAt || 0).getTime();
+      const tb = new Date(b.registeredAt || 0).getTime();
+      return adminSortOrder === 'oldest' ? ta - tb : tb - ta;
+    });
 
   return (
     <div className="min-h-screen bg-[#F9FAFB] text-[#111827] font-sans antialiased selection:bg-[#CC2027] selection:text-white">
@@ -2425,7 +2458,21 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                 })}
               </div>
 
-              <div className="flex items-center gap-3 ml-auto">
+              <div className="flex items-center gap-2.5 ml-auto flex-wrap">
+                <div className="flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-gray-400" />
+                  <select
+                    value={adminSortOrder}
+                    onChange={(e) => setAdminSortOrder(e.target.value as any)}
+                    className="bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1 text-[11px] font-bold text-gray-700 focus:outline-hidden focus:border-gray-400 cursor-pointer"
+                    title="Ordenar proyectos o usuarios"
+                  >
+                    <option value="oldest">Orden de Registro (1° → Último)</option>
+                    <option value="newest">Más Recientes Primero</option>
+                    <option value="updated">Última Actualización</option>
+                  </select>
+                </div>
+
                 {(adminCompanyFilter !== 'all' || adminCategoryFilter !== 'all' || adminSearch) && (
                   <button
                     onClick={() => {
@@ -2767,19 +2814,29 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                   <p className="text-xs text-gray-400">Los participantes seleccionados aún no han completado su ficha de registro.</p>
                 </div>
               ) : (
-                filteredProjects.map(p => {
+                filteredProjects.map((p, idx) => {
                   const companyObj = PARTICIPATING_COMPANIES.find(c => c.id === p.companyId) || PARTICIPATING_COMPANIES[0];
+                  const regTs = getProjectRegisteredTimestamp(p);
+                  const regDateText = regTs ? new Date(regTs).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+                  const regOrderNum = adminSortOrder === 'newest' ? filteredProjects.length - idx : idx + 1;
                   return (
                     <div key={p.id} className="bg-white rounded-xl border border-gray-200 shadow-2xs hover:shadow-sm transition-all overflow-hidden flex flex-col justify-between">
                       
                       <div className="p-5 border-b border-gray-100">
-                        <div className="flex items-center justify-between gap-3 mb-2.5">
-                          <div className="h-7 flex items-center">
+                        <div className="flex items-center justify-between gap-2 mb-2.5">
+                          <div className="h-7 flex items-center gap-2">
                             <img src={companyObj.logo} alt={companyObj.name} className="max-h-6 max-w-[110px] object-contain" />
                           </div>
-                          <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 border border-gray-200/60">
-                            Cat. {p.categoryId}
-                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {regDateText && (
+                              <span className="text-[10px] font-mono text-gray-400 bg-gray-50 px-1.5 py-0.5 rounded border border-gray-200/60" title={`Registrado el ${regDateText}`}>
+                                #{regOrderNum} • {regDateText}
+                              </span>
+                            )}
+                            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 border border-gray-200/60">
+                              Cat. {p.categoryId}
+                            </span>
+                          </div>
                         </div>
                         <h3 className="text-base font-bold text-gray-900 leading-snug">
                           {p.title}
