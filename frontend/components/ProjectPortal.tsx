@@ -36,7 +36,12 @@ import {
   X,
   Database,
   Copy,
-  Check
+  Check,
+  Bell,
+  BellRing,
+  Send,
+  MessageCircle,
+  CalendarClock
 } from 'lucide-react';
 
 const GithubIcon = ({ className = "w-4 h-4" }: { className?: string }) => (
@@ -129,7 +134,11 @@ export interface ProjectData {
   milestones: Milestone[];
   demoStatus: 'pending' | 'scheduled' | 'approved' | 'adjustments';
   demoDate?: string;
-  complianceChecks: { [key: string]: boolean };
+  demoIsoDate?: string;
+  demoMeetingLink?: string;
+  demoNotes?: string;
+  demoReminderSent?: boolean;
+  complianceChecks: { [key: string]: any };
   securityChecks: { [key: string]: boolean };
   updatedAt: string;
 }
@@ -241,6 +250,11 @@ export const sanitizeProject = (p: any): ProjectData => {
           ? p.compliance_checks._dataSourceTypes
           : [];
 
+  const resolvedDemoIsoDate = p.demoIsoDate || p.demo_iso_date || p.complianceChecks?._demoIsoDate || p.compliance_checks?._demoIsoDate || '';
+  const resolvedDemoMeetingLink = p.demoMeetingLink || p.demo_meeting_link || p.complianceChecks?._demoMeetingLink || p.compliance_checks?._demoMeetingLink || '';
+  const resolvedDemoNotes = p.demoNotes || p.demo_notes || p.complianceChecks?._demoNotes || p.compliance_checks?._demoNotes || '';
+  const resolvedDemoReminderSent = Boolean(p.demoReminderSent ?? p.demo_reminder_sent ?? p.complianceChecks?._demoReminderSent ?? p.compliance_checks?._demoReminderSent);
+
   return {
     ...defaultEmpty,
     ...p,
@@ -276,6 +290,10 @@ export const sanitizeProject = (p: any): ProjectData => {
     })) : defaultEmpty.milestones,
     demoStatus: p.demoStatus || p.demo_status || 'pending',
     demoDate: p.demoDate || p.demo_date || null,
+    demoIsoDate: resolvedDemoIsoDate,
+    demoMeetingLink: resolvedDemoMeetingLink,
+    demoNotes: resolvedDemoNotes,
+    demoReminderSent: resolvedDemoReminderSent,
     complianceChecks: {
       problem_defined: Boolean(p.complianceChecks?.problem_defined ?? p.compliance_checks?.problem_defined),
       functional_solution: Boolean(p.complianceChecks?.functional_solution ?? p.compliance_checks?.functional_solution),
@@ -283,7 +301,11 @@ export const sanitizeProject = (p: any): ProjectData => {
       company_endorsed: Boolean(p.complianceChecks?.company_endorsed ?? p.compliance_checks?.company_endorsed),
       repo_available: Boolean(p.complianceChecks?.repo_available ?? p.compliance_checks?.repo_available),
       _dataSources: resolvedDataSources,
-      _dataSourceTypes: resolvedDataSourceTypes
+      _dataSourceTypes: resolvedDataSourceTypes,
+      _demoIsoDate: resolvedDemoIsoDate,
+      _demoMeetingLink: resolvedDemoMeetingLink,
+      _demoNotes: resolvedDemoNotes,
+      _demoReminderSent: resolvedDemoReminderSent
     },
     securityChecks: {
       no_hardcoded_keys: Boolean(p.securityChecks?.no_hardcoded_keys ?? p.security_checks?.no_hardcoded_keys),
@@ -378,7 +400,17 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
   const [adminCompanyFilter, setAdminCompanyFilter] = useState<string>('all');
   const [adminCategoryFilter, setAdminCategoryFilter] = useState<string>('all');
   const [adminSearch, setAdminSearch] = useState('');
-  const [adminActiveTab, setAdminActiveTab] = useState<'projects' | 'users'>('projects');
+  const [adminActiveTab, setAdminActiveTab] = useState<'projects' | 'users' | 'demos'>('projects');
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+  const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(() => {
+    return typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted';
+  });
+  const [notifiedDemoIds, setNotifiedDemoIds] = useState<string[]>([]);
+  const [copiedReminderId, setCopiedReminderId] = useState<string | null>(null);
+  const [participantDemoIso, setParticipantDemoIso] = useState<string>('');
+  const [participantDemoLink, setParticipantDemoLink] = useState<string>('');
+  const [participantDemoNotes, setParticipantDemoNotes] = useState<string>('');
+  const [isSavingDemo, setIsSavingDemo] = useState<boolean>(false);
   
   // Control de cambios no guardados en el proyecto
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
@@ -489,6 +521,10 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
               milestones: projectMilestones,
               demoStatus: p.demo_status || 'pending',
               demoDate: p.demo_date,
+              demoIsoDate: p.compliance_checks?._demoIsoDate || '',
+              demoMeetingLink: p.compliance_checks?._demoMeetingLink || '',
+              demoNotes: p.compliance_checks?._demoNotes || '',
+              demoReminderSent: Boolean(p.compliance_checks?._demoReminderSent),
               complianceChecks: p.compliance_checks,
               securityChecks: p.security_checks,
               updatedAt: p.updated_at
@@ -781,10 +817,16 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
         verifiable_metrics: projectToSave.verifiableMetrics,
         github_url: projectToSave.githubUrl,
         youtube_url: projectToSave.youtubeUrl,
+        demo_status: projectToSave.demoStatus || 'pending',
+        demo_date: projectToSave.demoDate || null,
         compliance_checks: {
           ...projectToSave.complianceChecks,
           _dataSources: projectToSave.dataSources || '',
-          _dataSourceTypes: projectToSave.dataSourceTypes || []
+          _dataSourceTypes: projectToSave.dataSourceTypes || [],
+          _demoIsoDate: projectToSave.demoIsoDate || '',
+          _demoMeetingLink: projectToSave.demoMeetingLink || '',
+          _demoNotes: projectToSave.demoNotes || '',
+          _demoReminderSent: Boolean(projectToSave.demoReminderSent)
         },
         security_checks: projectToSave.securityChecks,
         updated_at: projectToSave.updatedAt
@@ -1454,7 +1496,11 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
         compliance_checks: {
           ...safeProj.complianceChecks,
           _dataSources: safeProj.dataSources || '',
-          _dataSourceTypes: safeProj.dataSourceTypes || []
+          _dataSourceTypes: safeProj.dataSourceTypes || [],
+          _demoIsoDate: safeProj.demoIsoDate || '',
+          _demoMeetingLink: safeProj.demoMeetingLink || '',
+          _demoNotes: safeProj.demoNotes || '',
+          _demoReminderSent: Boolean(safeProj.demoReminderSent)
         },
         security_checks: safeProj.securityChecks,
         updated_at: safeProj.updatedAt
@@ -1466,6 +1512,234 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
     setEditingProject(null);
     alert('Proyecto actualizado correctamente.');
   };
+
+  // --- Helpers de Agenda de Demos y Recordatorio 1 Hora Antes ---
+  const formatDemoDateDisplay = (isoStr: string): string => {
+    if (!isoStr) return '';
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return isoStr;
+    return d.toLocaleString('es-MX', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    });
+  };
+
+  const parseDemoTimestamp = (p: ProjectData): number | null => {
+    if (p.demoIsoDate) {
+      const t = new Date(p.demoIsoDate).getTime();
+      if (!isNaN(t)) return t;
+    }
+    if (p.demoDate) {
+      const direct = new Date(p.demoDate).getTime();
+      if (!isNaN(direct)) return direct;
+      // Intentar parsear formatos comunes en español ej: "10 de Diciembre 16:00" o "10/12/2026 11:00 AM"
+      const months: { [k: string]: number } = {
+        ene: 0, enero: 0, feb: 1, febrero: 1, mar: 2, marzo: 2, abr: 3, abril: 3,
+        may: 4, mayo: 4, jun: 5, junio: 5, jul: 6, julio: 6, ago: 7, agosto: 7,
+        sep: 8, sept: 8, septiembre: 8, oct: 9, octubre: 9, nov: 10, noviembre: 10,
+        dic: 11, diciembre: 11
+      };
+      const lower = p.demoDate.toLowerCase();
+      const matchEs = lower.match(/(\d{1,2})\s*(?:de\s*)?([a-záéíóú]+)(?:\s*(?:de\s*)?(\d{4}))?(?:[^\d]*(\d{1,2}):(\d{2})\s*(am|pm)?)?/i);
+      if (matchEs) {
+        const day = parseInt(matchEs[1], 10);
+        const mKey = matchEs[2].slice(0, 4);
+        const mIdx = months[matchEs[2]] ?? months[mKey];
+        if (mIdx !== undefined) {
+          const year = matchEs[3] ? parseInt(matchEs[3], 10) : (mIdx === 0 ? 2027 : 2026);
+          let hour = matchEs[4] ? parseInt(matchEs[4], 10) : 10;
+          const min = matchEs[5] ? parseInt(matchEs[5], 10) : 0;
+          const ampm = matchEs[6]?.toLowerCase();
+          if (ampm === 'pm' && hour < 12) hour += 12;
+          if (ampm === 'am' && hour === 12) hour = 0;
+          const parsed = new Date(year, mIdx, day, hour, min).getTime();
+          if (!isNaN(parsed)) return parsed;
+        }
+      }
+    }
+    return null;
+  };
+
+  const getDemoCountdownInfo = (p: ProjectData) => {
+    const ts = parseDemoTimestamp(p);
+    if (!ts) return { ts: null, diffMinutes: null, isWithinOneHour: false, isPast: false, label: 'Sin fecha exacta' };
+    const diffMs = ts - nowTick;
+    const diffMinutes = Math.round(diffMs / 60000);
+    const isWithinOneHour = diffMinutes <= 60 && diffMinutes >= -15;
+    const isPast = diffMinutes < -15;
+
+    let label = '';
+    if (diffMinutes < -15) {
+      const hrsAgo = Math.abs(Math.round(diffMinutes / 60));
+      label = hrsAgo >= 24 ? `Hace ${Math.round(hrsAgo / 24)} día(s)` : `Hace ${hrsAgo || 1}h`;
+    } else if (diffMinutes <= 0) {
+      label = '¡Iniciando ahora!';
+    } else if (diffMinutes <= 60) {
+      label = `En ${diffMinutes} min`;
+    } else if (diffMinutes < 60 * 24) {
+      const h = Math.floor(diffMinutes / 60);
+      const m = diffMinutes % 60;
+      label = m > 0 ? `En ${h}h ${m}m` : `En ${h}h`;
+    } else {
+      const days = Math.ceil(diffMinutes / (60 * 24));
+      label = `En ${days} día(s)`;
+    }
+
+    return { ts, diffMinutes, isWithinOneHour, isPast, label };
+  };
+
+  const buildDemoReminderMessage = (p: ProjectData) => {
+    const companyName = PARTICIPATING_COMPANIES.find(c => c.id === p.companyId)?.name || 'Grupo Prosur';
+    const leader = p.members?.[0]?.name || p.userId?.split('@')[0] || 'Equipo';
+    const dateText = p.demoDate || (p.demoIsoDate ? formatDemoDateDisplay(p.demoIsoDate) : 'hoy');
+    const countdown = getDemoCountdownInfo(p);
+    const urgencyText = countdown.diffMinutes !== null && countdown.diffMinutes > 0 && countdown.diffMinutes <= 60
+      ? `¡Tu presentación inicia en ${countdown.diffMinutes} minutos!`
+      : '¡Falta 1 hora para tu presentación!';
+
+    return `Hola ${leader}, te recordamos que la Demo de Validación del proyecto "${p.title}" (${companyName}) está programada para: ${dateText}. ${urgencyText}\n\nPor favor ten listo:\n• Acceso funcionando a tu plataforma\n• Métrica Antes vs. Después\n${p.demoMeetingLink ? `• Enlace de sesión: ${p.demoMeetingLink}\n` : ''}¡Mucho éxito! — Gerencia de Mejora Continua Grupo Prosur`;
+  };
+
+  const getWhatsAppReminderUrl = (p: ProjectData) => {
+    const rawPhone = (p.members?.find(m => m.phone && m.phone.trim().length >= 8)?.phone || '').replace(/\D/g, '');
+    const text = encodeURIComponent(buildDemoReminderMessage(p));
+    if (rawPhone) {
+      const normalized = rawPhone.length === 10 ? `52${rawPhone}` : rawPhone;
+      return `https://wa.me/${normalized}?text=${text}`;
+    }
+    return `https://wa.me/?text=${text}`;
+  };
+
+  const getEmailReminderUrl = (p: ProjectData) => {
+    const emails = Array.from(new Set([
+      p.userId,
+      ...(p.members || []).map(m => m.email).filter(Boolean)
+    ].filter(Boolean)));
+    const subject = encodeURIComponent(`Recordatorio 1h antes: Demo de Validación — ${p.title}`);
+    const body = encodeURIComponent(buildDemoReminderMessage(p));
+    return `mailto:${emails.join(',')}?subject=${subject}&body=${body}`;
+  };
+
+  const handleQuickSaveDemo = async (targetProj: ProjectData, updates: Partial<ProjectData>, successMsg?: string) => {
+    const safeProj = sanitizeProject({
+      ...targetProj,
+      ...updates,
+      updatedAt: new Date().toISOString()
+    });
+
+    setAllProjects(prev => {
+      const updated = (prev || []).filter(Boolean).map(p => p.id === safeProj.id ? safeProj : p);
+      localStorage.setItem('prosur_all_projects_db', JSON.stringify(updated));
+      return updated;
+    });
+
+    if (project?.id === safeProj.id) {
+      setProject(safeProj);
+      localStorage.setItem('prosur_current_project', JSON.stringify(safeProj));
+    }
+
+    try {
+      await fetch('/api/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(safeProj)
+      });
+    } catch (e) {}
+
+    try {
+      await supabase.from('projects').upsert({
+        id: safeProj.id,
+        user_id: safeProj.userId,
+        title: safeProj.title,
+        company_id: safeProj.companyId,
+        category_id: safeProj.categoryId,
+        scope: safeProj.scope,
+        problem: safeProj.problem,
+        solution: safeProj.solution,
+        verifiable_metrics: safeProj.verifiableMetrics,
+        github_url: safeProj.githubUrl,
+        youtube_url: safeProj.youtubeUrl,
+        demo_status: safeProj.demoStatus,
+        demo_date: safeProj.demoDate,
+        compliance_checks: {
+          ...safeProj.complianceChecks,
+          _dataSources: safeProj.dataSources || '',
+          _dataSourceTypes: safeProj.dataSourceTypes || [],
+          _demoIsoDate: safeProj.demoIsoDate || '',
+          _demoMeetingLink: safeProj.demoMeetingLink || '',
+          _demoNotes: safeProj.demoNotes || '',
+          _demoReminderSent: Boolean(safeProj.demoReminderSent)
+        },
+        security_checks: safeProj.securityChecks,
+        updated_at: safeProj.updatedAt
+      });
+    } catch (e) {
+      console.log('Error saving demo update to Supabase:', e);
+    }
+
+    if (successMsg) alert(successMsg);
+  };
+
+  const requestDesktopNotifications = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      alert('Tu navegador no soporta notificaciones de escritorio.');
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    setNotificationsEnabled(perm === 'granted');
+    if (perm === 'granted') {
+      new Notification('Alertas de Demo Activadas — Grupo Prosur', {
+        body: 'Recibirás una alerta automática 1 hora antes de cada presentación programada.',
+        icon: '/logoprosur.png'
+      });
+    }
+  };
+
+  // Sincronizar campos del formulario de demo del participante cuando cambia el proyecto activo
+  useEffect(() => {
+    setParticipantDemoIso(project.demoIsoDate || '');
+    setParticipantDemoLink(project.demoMeetingLink || '');
+    setParticipantDemoNotes(project.demoNotes || '');
+  }, [project.id, project.demoIsoDate, project.demoMeetingLink, project.demoNotes]);
+
+  // Reloj en vivo cada 30 segundos y disparo de notificaciones de escritorio 1 hora antes
+  useEffect(() => {
+    const checkReminders = () => {
+      const now = Date.now();
+      setNowTick(now);
+
+      if (!currentUser) return;
+      const listToMonitor = currentUser.role === 'admin'
+        ? allProjects
+        : [project];
+
+      listToMonitor.forEach(p => {
+        if (!p || p.demoStatus !== 'scheduled') return;
+        const ts = parseDemoTimestamp(p);
+        if (!ts) return;
+        const diffMin = Math.round((ts - now) / 60000);
+        if (diffMin <= 60 && diffMin >= -5 && !notifiedDemoIds.includes(p.id)) {
+          setNotifiedDemoIds(prev => [...prev, p.id]);
+          if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+            const companyName = PARTICIPATING_COMPANIES.find(c => c.id === p.companyId)?.name || 'Prosur';
+            new Notification(`⏰ Demo en ${Math.max(0, diffMin)} min: ${p.title}`, {
+              body: `Empresa: ${companyName} • ${p.demoDate || formatDemoDateDisplay(p.demoIsoDate || '')}`,
+              icon: '/logoprosur.png'
+            });
+          }
+        }
+      });
+    };
+
+    checkReminders();
+    const timer = setInterval(checkReminders, 30000);
+    return () => clearInterval(timer);
+  }, [allProjects, project.id, project.demoStatus, project.demoIsoDate, project.demoDate, currentUser?.role, notifiedDemoIds]);
 
   const [newMilestoneTitle, setNewMilestoneTitle] = useState('');
   const [newMilestoneDesc, setNewMilestoneDesc] = useState('');
@@ -1846,27 +2120,109 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <div className="px-3.5 py-1.5 bg-white rounded-lg border border-gray-200 text-right">
                 <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Proyectos</span>
                 <span className="text-lg font-black text-gray-900 leading-none">{allProjects.length}</span>
               </div>
-              <div className="px-3.5 py-1.5 bg-white rounded-lg border border-gray-200 text-right">
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Usuarios</span>
-                <span className="text-lg font-black text-gray-900 leading-none">{allUsers.length}</span>
-              </div>
-              <div className="px-3.5 py-1.5 bg-white rounded-lg border border-gray-200 text-right">
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Demos Listas</span>
+              <button
+                onClick={() => setAdminActiveTab('demos')}
+                className="px-3.5 py-1.5 bg-white hover:bg-blue-50/50 rounded-lg border border-blue-200 text-right transition-colors cursor-pointer"
+                title="Ver Agenda de Demos Agendadas"
+              >
+                <span className="text-[10px] font-bold text-blue-600 uppercase tracking-wider block">Demos Agendadas</span>
+                <span className="text-lg font-black text-blue-700 leading-none">
+                  {allProjects.filter(p => p.demoStatus === 'scheduled').length}
+                </span>
+              </button>
+              <button
+                onClick={() => setAdminActiveTab('demos')}
+                className="px-3.5 py-1.5 bg-white hover:bg-emerald-50/50 rounded-lg border border-gray-200 text-right transition-colors cursor-pointer"
+                title="Ver Demos Aprobadas"
+              >
+                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Demos Aprobadas</span>
                 <span className="text-lg font-black text-emerald-600 leading-none">
                   {allProjects.filter(p => p.demoStatus === 'approved').length}
                 </span>
-              </div>
+              </button>
             </div>
           </div>
 
+          {/* Alerta Global de Recordatorio 1 Hora Antes (Admin) */}
+          {(() => {
+            const urgentDemos = allProjects.filter(p => p.demoStatus === 'scheduled' && getDemoCountdownInfo(p).isWithinOneHour);
+            if (urgentDemos.length === 0) return null;
+            return (
+              <div className="bg-gradient-to-r from-red-600 to-amber-600 text-white p-4 sm:p-5 rounded-2xl shadow-lg flex flex-col gap-3 animate-in fade-in duration-300">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                      <BellRing className="w-5 h-5 text-white animate-bounce" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-black uppercase tracking-wider">
+                        ¡Recordatorio: {urgentDemos.length} {urgentDemos.length === 1 ? 'Demo inicia' : 'Demos inician'} en menos de 1 hora!
+                      </h3>
+                      <p className="text-xs text-white/90">
+                        Envía el recordatorio rápido por WhatsApp o Correo al equipo expositor.
+                      </p>
+                    </div>
+                  </div>
+                  {adminActiveTab !== 'demos' && (
+                    <button
+                      onClick={() => setAdminActiveTab('demos')}
+                      className="px-3.5 py-1.5 rounded-lg bg-white text-red-700 font-bold text-xs uppercase tracking-wider hover:bg-red-50 transition-colors cursor-pointer self-start sm:self-center"
+                    >
+                      Ir a Agenda de Demos
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {urgentDemos.map(ud => {
+                    const cName = PARTICIPATING_COMPANIES.find(c => c.id === ud.companyId)?.name || 'Prosur';
+                    const info = getDemoCountdownInfo(ud);
+                    return (
+                      <div key={ud.id} className="bg-white/15 backdrop-blur-xs border border-white/25 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="px-2 py-0.5 rounded bg-white text-red-700 text-[10px] font-black uppercase">
+                              {info.label}
+                            </span>
+                            <span className="text-[11px] font-semibold text-white/90 truncate">{cName}</span>
+                          </div>
+                          <p className="font-bold text-sm text-white truncate mt-1">{ud.title}</p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <a
+                            href={getWhatsAppReminderUrl(ud)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => handleQuickSaveDemo(ud, { demoReminderSent: true })}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold transition-colors"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" />
+                            <span>WhatsApp</span>
+                          </a>
+                          <a
+                            href={getEmailReminderUrl(ud)}
+                            onClick={() => handleQuickSaveDemo(ud, { demoReminderSent: true })}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white text-gray-900 hover:bg-gray-100 text-[11px] font-bold transition-colors"
+                          >
+                            <Mail className="w-3.5 h-3.5" />
+                            <span>Correo</span>
+                          </a>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Navegación y Búsqueda en una sola fila compacta */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="inline-flex p-1 bg-gray-100 rounded-xl border border-gray-200/80">
+            <div className="inline-flex flex-wrap p-1 bg-gray-100 rounded-xl border border-gray-200/80 gap-1">
               <button
                 onClick={() => setAdminActiveTab('projects')}
                 className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
@@ -1881,6 +2237,23 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                   adminActiveTab === 'projects' ? 'bg-gray-900 text-white' : 'bg-gray-200 text-gray-600'
                 }`}>
                   {allProjects.length}
+                </span>
+              </button>
+
+              <button
+                onClick={() => setAdminActiveTab('demos')}
+                className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  adminActiveTab === 'demos'
+                    ? 'bg-white text-[#CC2027] shadow-xs'
+                    : 'text-gray-500 hover:text-gray-900'
+                }`}
+              >
+                <CalendarClock className={`w-3.5 h-3.5 ${adminActiveTab === 'demos' ? 'text-[#CC2027]' : 'text-gray-500'}`} />
+                <span>Agenda de Demos</span>
+                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                  adminActiveTab === 'demos' ? 'bg-[#CC2027] text-white' : 'bg-blue-100 text-blue-700'
+                }`}>
+                  {allProjects.filter(p => p.demoStatus === 'scheduled').length}
                 </span>
               </button>
 
@@ -2068,14 +2441,324 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                   </button>
                 )}
                 <span className="text-xs font-mono font-semibold text-gray-500 bg-gray-50 px-2.5 py-1 rounded-md border border-gray-200">
-                  {adminActiveTab === 'projects' ? filteredProjects.length : filteredUsers.length} resultado(s)
+                  {adminActiveTab === 'users' ? filteredUsers.length : filteredProjects.length} resultado(s)
                 </span>
               </div>
             </div>
           </div>
 
-          {/* VISTA 1: PROYECTOS REGISTRADOS */}
-          {adminActiveTab === 'projects' ? (
+          {/* VISTA 2: AGENDA DE DEMOS Y PRESENTACIONES */}
+          {adminActiveTab === 'demos' ? (() => {
+            const scheduledDemos = filteredProjects
+              .filter(p => p.demoStatus === 'scheduled')
+              .sort((a, b) => {
+                const ta = parseDemoTimestamp(a) ?? Number.MAX_SAFE_INTEGER;
+                const tb = parseDemoTimestamp(b) ?? Number.MAX_SAFE_INTEGER;
+                return ta - tb;
+              });
+            const pendingDemos = filteredProjects.filter(p => !p.demoStatus || p.demoStatus === 'pending');
+            const reviewedDemos = filteredProjects.filter(p => p.demoStatus === 'approved' || p.demoStatus === 'adjustments');
+
+            return (
+              <div className="space-y-8">
+                {/* Barra superior de herramientas de Agenda y Notificaciones */}
+                <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-red-50 text-[#CC2027] flex items-center justify-center shrink-0">
+                      <CalendarClock className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h2 className="text-base font-black text-gray-900 uppercase tracking-tight">
+                        Agenda Organizada de Demos y Presentaciones
+                      </h2>
+                      <p className="text-xs text-gray-500 mt-0.5">
+                        Ordenadas cronológicamente de la más próxima a la más lejana, con recordatorio rápido 1 hora antes.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      onClick={requestDesktopNotifications}
+                      className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                        notificationsEnabled
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                          : 'bg-amber-50 hover:bg-amber-100 border-amber-200 text-amber-800'
+                      }`}
+                    >
+                      {notificationsEnabled ? <BellRing className="w-4 h-4 text-emerald-600" /> : <Bell className="w-4 h-4 text-amber-600" />}
+                      <span>{notificationsEnabled ? 'Alertas 1h Antes Activas' : 'Activar Alertas 1h Antes'}</span>
+                    </button>
+
+                    <a
+                      href="https://calendly.com/app/scheduled_events/user/me"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gray-900 hover:bg-black text-white text-xs font-bold transition-colors"
+                    >
+                      <span>Ver Eventos en Calendly</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                </div>
+
+                {/* Sección 1: Demos Agendadas (Cronológico) */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-black uppercase tracking-widest text-gray-700 flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+                      <span>Presentaciones Agendadas Pendientes ({scheduledDemos.length})</span>
+                    </h3>
+                  </div>
+
+                  {scheduledDemos.length === 0 ? (
+                    <div className="bg-white rounded-2xl border border-dashed border-gray-300 p-10 text-center space-y-2">
+                      <CalendarClock className="w-10 h-10 text-gray-300 mx-auto" />
+                      <h4 className="text-sm font-bold text-gray-700">No hay demos registradas como agendadas todavía</h4>
+                      <p className="text-xs text-gray-500 max-w-lg mx-auto">
+                        Si ya tienes citas en Calendly, puedes asignar su fecha y hora directamente en la sección de abajo <strong>"Pendientes por Agendar"</strong> haciendo clic en <strong>"Asignar Fecha y Hora"</strong>.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {scheduledDemos.map(p => {
+                        const companyObj = PARTICIPATING_COMPANIES.find(c => c.id === p.companyId) || PARTICIPATING_COMPANIES[0];
+                        const info = getDemoCountdownInfo(p);
+                        const leader = p.members?.[0];
+                        const displayDate = p.demoIsoDate ? formatDemoDateDisplay(p.demoIsoDate) : (p.demoDate || 'Fecha por confirmar');
+
+                        return (
+                          <div
+                            key={p.id}
+                            className={`bg-white rounded-2xl border p-5 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
+                              info.isWithinOneHour
+                                ? 'border-red-400 ring-2 ring-red-500/20 shadow-md'
+                                : 'border-gray-200 shadow-2xs hover:shadow-sm'
+                            }`}
+                          >
+                            {/* Bloque Izquierdo: Fecha, Hora y Cuenta Regresiva */}
+                            <div className="flex items-start gap-4 min-w-[230px]">
+                              <div className={`px-3 py-2.5 rounded-xl border text-center shrink-0 min-w-[100px] ${
+                                info.isWithinOneHour
+                                  ? 'bg-red-50 border-red-200 text-red-700'
+                                  : info.isPast
+                                    ? 'bg-gray-100 border-gray-200 text-gray-600'
+                                    : 'bg-blue-50 border-blue-200 text-blue-800'
+                              }`}>
+                                <span className="text-[10px] font-black uppercase tracking-wider block">
+                                  {info.isWithinOneHour ? '¡PRÓXIMA!' : info.isPast ? 'PASADA' : 'PROGRAMADA'}
+                                </span>
+                                <span className="text-xs font-black block mt-0.5">{info.label}</span>
+                              </div>
+
+                              <div>
+                                <div className="flex items-center gap-2 mb-1">
+                                  <img src={companyObj.logo} alt={companyObj.name} className="h-4 max-w-[60px] object-contain" />
+                                  <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-gray-100 text-gray-700">
+                                    Cat. {p.categoryId}
+                                  </span>
+                                </div>
+                                <div className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
+                                  <Calendar className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                  <span>{displayDate}</span>
+                                </div>
+                                {p.demoMeetingLink && (
+                                  <a
+                                    href={p.demoMeetingLink}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:underline mt-1"
+                                  >
+                                    <Video className="w-3 h-3" />
+                                    <span>Abrir enlace de sesión</span>
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Bloque Central: Proyecto y Responsable */}
+                            <div className="flex-1 min-w-0 space-y-1">
+                              <h4 className="text-sm font-black text-gray-900 truncate">{p.title}</h4>
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
+                                <span className="flex items-center gap-1">
+                                  <User className="w-3.5 h-3.5 text-gray-400" />
+                                  <span>{leader?.name || p.userId}</span>
+                                </span>
+                                <span className="flex items-center gap-1 font-mono text-[11px]">
+                                  <Mail className="w-3 h-3 text-gray-400" />
+                                  <span>{p.userId}</span>
+                                </span>
+                                {leader?.phone && (
+                                  <span className="text-[11px] font-mono text-gray-600">Tel: {leader.phone}</span>
+                                )}
+                              </div>
+                              {p.demoNotes && (
+                                <p className="text-[11px] text-gray-500 italic">Nota: {p.demoNotes}</p>
+                              )}
+                            </div>
+
+                            {/* Bloque Derecho: Recordatorio 1h Antes y Estado */}
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              <a
+                                href={getWhatsAppReminderUrl(p)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => handleQuickSaveDemo(p, { demoReminderSent: true })}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-colors"
+                                title="Enviar recordatorio 1h antes por WhatsApp"
+                              >
+                                <MessageCircle className="w-3.5 h-3.5" />
+                                <span>WhatsApp</span>
+                              </a>
+
+                              <a
+                                href={getEmailReminderUrl(p)}
+                                onClick={() => handleQuickSaveDemo(p, { demoReminderSent: true })}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold transition-colors"
+                                title="Enviar recordatorio 1h antes por Correo"
+                              >
+                                <Mail className="w-3.5 h-3.5" />
+                                <span>Correo</span>
+                              </a>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(buildDemoReminderMessage(p));
+                                  setCopiedReminderId(p.id);
+                                  setTimeout(() => setCopiedReminderId(null), 2000);
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-[11px] font-bold transition-colors cursor-pointer"
+                                title="Copiar mensaje de recordatorio"
+                              >
+                                {copiedReminderId === p.id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                                <span>{copiedReminderId === p.id ? 'Copiado' : 'Copiar'}</span>
+                              </button>
+
+                              {p.demoReminderSent && (
+                                <span className="px-2 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
+                                  ✓ Recordado
+                                </span>
+                              )}
+
+                              <select
+                                value={p.demoStatus}
+                                onChange={(e) => handleQuickSaveDemo(p, { demoStatus: e.target.value as any })}
+                                className="bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-gray-800 cursor-pointer"
+                                title="Cambiar estado de la demo"
+                              >
+                                <option value="scheduled">Agendada</option>
+                                <option value="approved">✓ Aprobada</option>
+                                <option value="adjustments">Requiere Ajustes</option>
+                                <option value="pending">Por Agendar</option>
+                              </select>
+
+                              <button
+                                onClick={() => setEditingProject(p)}
+                                className="p-1.5 rounded-lg border border-gray-200 hover:bg-gray-100 text-gray-600 cursor-pointer"
+                                title="Editar fecha, hora o enlace"
+                              >
+                                <Edit className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Sección 2: Proyectos Pendientes por Agendar */}
+                <div className="space-y-3">
+                  <h3 className="text-xs font-black uppercase tracking-widest text-gray-600 flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                    <span>Pendientes por Agendar o Confirmar Fecha ({pendingDemos.length})</span>
+                  </h3>
+                  <div className="bg-white rounded-2xl border border-gray-200 shadow-2xs overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="bg-gray-50 border-b border-gray-200 text-[10px] font-black uppercase tracking-wider text-gray-500">
+                            <th className="py-3 px-4">Empresa</th>
+                            <th className="py-3 px-4">Proyecto</th>
+                            <th className="py-3 px-4">Responsable</th>
+                            <th className="py-3 px-4 text-right">Acción Rápida</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100 text-xs">
+                          {pendingDemos.map(p => {
+                            const companyObj = PARTICIPATING_COMPANIES.find(c => c.id === p.companyId) || PARTICIPATING_COMPANIES[0];
+                            return (
+                              <tr key={p.id} className="hover:bg-gray-50/70">
+                                <td className="py-3 px-4">
+                                  <div className="flex items-center gap-2">
+                                    <img src={companyObj.logo} alt={companyObj.name} className="h-4 max-w-[50px] object-contain" />
+                                    <span className="font-semibold text-gray-700">{companyObj.name}</span>
+                                  </div>
+                                </td>
+                                <td className="py-3 px-4 font-bold text-gray-900">
+                                  {p.title}
+                                  <span className="ml-2 text-[10px] font-bold px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">Cat. {p.categoryId}</span>
+                                </td>
+                                <td className="py-3 px-4 text-gray-500 font-mono text-[11px]">{p.userId}</td>
+                                <td className="py-3 px-4 text-right">
+                                  <button
+                                    onClick={() => setEditingProject({ ...p, demoStatus: 'scheduled' })}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition-colors cursor-pointer"
+                                  >
+                                    <Calendar className="w-3.5 h-3.5" />
+                                    <span>Asignar Fecha y Hora</span>
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Sección 3: Demos Aprobadas / Con Ajustes */}
+                {reviewedDemos.length > 0 && (
+                  <div className="space-y-3">
+                    <h3 className="text-xs font-black uppercase tracking-widest text-emerald-700 flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                      <span>Demos Evaluadas / Aprobadas ({reviewedDemos.length})</span>
+                    </h3>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {reviewedDemos.map(p => {
+                        const companyObj = PARTICIPATING_COMPANIES.find(c => c.id === p.companyId) || PARTICIPATING_COMPANIES[0];
+                        return (
+                          <div key={p.id} className="bg-white rounded-xl border border-gray-200 p-4 flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 mb-1">
+                                <img src={companyObj.logo} alt={companyObj.name} className="h-4 max-w-[50px] object-contain" />
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                  p.demoStatus === 'approved' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-orange-50 text-orange-700 border border-orange-200'
+                                }`}>
+                                  {p.demoStatus === 'approved' ? '✓ Aprobado 15 Ene' : 'Requiere Ajustes'}
+                                </span>
+                              </div>
+                              <p className="text-xs font-bold text-gray-900 truncate">{p.title}</p>
+                              {p.demoDate && <p className="text-[11px] text-gray-500">{p.demoDate}</p>}
+                            </div>
+                            <button
+                              onClick={() => setEditingProject(p)}
+                              className="p-1.5 rounded-lg border border-gray-200 hover:bg-gray-100 text-gray-600 cursor-pointer shrink-0"
+                              title="Editar"
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })() : adminActiveTab === 'projects' ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {filteredProjects.length === 0 ? (
                 <div className="col-span-full py-16 text-center bg-white rounded-xl border border-gray-200 p-8">
@@ -2423,6 +3106,39 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
       ) : (
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-10 space-y-8">
           
+          {/* Alerta 1 Hora Antes para el Participante */}
+          {project.demoStatus === 'scheduled' && (() => {
+            const info = getDemoCountdownInfo(project);
+            if (!info.isWithinOneHour) return null;
+            return (
+              <div className="bg-gradient-to-r from-[#CC2027] to-amber-600 text-white p-4 sm:p-5 rounded-2xl shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                    <BellRing className="w-5 h-5 text-white animate-bounce" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-black uppercase tracking-wider">
+                      ¡Tu Demo de Validación inicia pronto ({info.label})!
+                    </h3>
+                    <p className="text-xs text-white/90">
+                      Programada para: <strong>{project.demoDate || formatDemoDateDisplay(project.demoIsoDate || '')}</strong>. Ten listo tu sistema y métricas.
+                    </p>
+                  </div>
+                </div>
+                {project.demoMeetingLink && (
+                  <a
+                    href={project.demoMeetingLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-4 py-2 rounded-xl bg-white text-[#CC2027] font-black text-xs uppercase tracking-wider hover:bg-red-50 transition-colors shrink-0 text-center"
+                  >
+                    Entrar a la Reunión
+                  </a>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Barra de Navegación de Proyectos del Participante */}
           {currentUser?.role === 'participant' && (() => {
             const myProjects = (allProjects || []).filter(
@@ -3245,27 +3961,65 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="p-6 rounded-2xl bg-gray-50 border border-gray-200 space-y-4">
-                  <h4 className="text-xs font-bold uppercase tracking-widest text-gray-700">Estado de tu Demo</h4>
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold uppercase tracking-widest text-gray-700">Estado de tu Demo</h4>
+                    {project.demoStatus === 'scheduled' && (
+                      <span className="px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 text-[10px] font-black uppercase">
+                        {getDemoCountdownInfo(project).label}
+                      </span>
+                    )}
+                  </div>
                   <div className="flex items-center gap-3">
-                    <span className="w-3 h-3 rounded-full bg-amber-500 animate-ping"></span>
+                    <span className={`w-3 h-3 rounded-full shrink-0 ${
+                      project.demoStatus === 'approved' ? 'bg-emerald-500' :
+                      project.demoStatus === 'scheduled' ? 'bg-blue-600 animate-pulse' :
+                      'bg-amber-500 animate-ping'
+                    }`}></span>
                     <span className="text-sm font-black text-gray-900">
                       {project.demoStatus === 'approved' ? '¡Proyecto Aprobado para el Concurso del Viernes 15 de Enero!' :
-                       project.demoStatus === 'scheduled' ? `Demo Confirmada: ${project.demoDate}` :
+                       project.demoStatus === 'scheduled' ? `Demo Confirmada: ${project.demoDate || formatDemoDateDisplay(project.demoIsoDate || '')}` :
+                       project.demoStatus === 'adjustments' ? 'Requiere Ajustes — Reagenda tu validación' :
                        'Pendiente de agendar sesión de validación'}
                     </span>
                   </div>
+                  {project.demoMeetingLink && (
+                    <a
+                      href={project.demoMeetingLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:underline"
+                    >
+                      <Video className="w-3.5 h-3.5" />
+                      <span>Enlace de videollamada guardado</span>
+                    </a>
+                  )}
                   <p className="text-xs text-gray-500 leading-relaxed">
                     Asegúrate de tener listo el acceso a tu sistema, la comparativa Antes vs. Después y la asistencia de al menos un integrante de la empresa receptora.
                   </p>
+                  <button
+                    type="button"
+                    onClick={requestDesktopNotifications}
+                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                      notificationsEnabled
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                        : 'bg-white hover:bg-gray-100 border-gray-200 text-gray-700'
+                    }`}
+                  >
+                    {notificationsEnabled ? <BellRing className="w-3.5 h-3.5 text-emerald-600" /> : <Bell className="w-3.5 h-3.5 text-gray-500" />}
+                    <span>{notificationsEnabled ? 'Recordatorio 1h Antes Activado' : 'Activar Recordatorio 1h Antes en Navegador'}</span>
+                  </button>
                 </div>
 
                 <div className="p-6 rounded-2xl bg-gradient-to-br from-red-50 to-orange-50/50 border border-red-200 flex flex-col justify-between">
                   <div>
+                    <span className="inline-block px-2 py-0.5 rounded bg-red-100 text-[#CC2027] text-[10px] font-black uppercase tracking-wider mb-2">
+                      Paso 1
+                    </span>
                     <h4 className="text-xs font-black uppercase tracking-widest text-[#CC2027] mb-2">
                       Calendly de Mejora Continua
                     </h4>
                     <p className="text-xs text-gray-700 leading-relaxed mb-4">
-                      Selecciona día y horario disponible directamente con la Gerencia de Mejora Continua:
+                      Selecciona día y horario disponible directamente con la Gerencia de Mejora Continua y luego regístralo abajo en el Paso 2 para que aparezca en el portal:
                     </p>
                   </div>
                   <a 
@@ -3277,6 +4031,95 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                     <span>Abrir Agenda en Calendly</span>
                     <ExternalLink className="w-4 h-4" />
                   </a>
+                </div>
+              </div>
+
+              {/* Paso 2: Confirmar Fecha y Hora Agendada en el Portal */}
+              <div className="p-6 rounded-2xl bg-blue-50/50 border border-blue-200 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <span className="inline-block px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-black uppercase tracking-wider mb-1">
+                      Paso 2 — Obligatorio para reflejar tu cita
+                    </span>
+                    <h4 className="text-sm font-black text-blue-950 uppercase tracking-tight">
+                      Confirma aquí la Fecha y Hora que apartaste en Calendly
+                    </h4>
+                    <p className="text-xs text-blue-900/80 mt-0.5">
+                      Al confirmarla, tu presentación aparecerá inmediatamente en la Agenda Oficial del jurado y activarás el recordatorio 1 hora antes.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-blue-900 mb-1.5">
+                      Fecha y Hora de tu Demo *
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={participantDemoIso}
+                      onChange={(e) => setParticipantDemoIso(e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-blue-200 bg-white text-xs font-semibold text-gray-900 focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-blue-900 mb-1.5">
+                      Enlace de Reunión (Meet / Teams / Zoom)
+                    </label>
+                    <input
+                      type="url"
+                      value={participantDemoLink}
+                      onChange={(e) => setParticipantDemoLink(e.target.value)}
+                      placeholder="https://meet.google.com/... (opcional)"
+                      className="w-full p-2.5 rounded-xl border border-blue-200 bg-white text-xs text-gray-900 focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-blue-900 mb-1.5">
+                      Presentador / Notas
+                    </label>
+                    <input
+                      type="text"
+                      value={participantDemoNotes}
+                      onChange={(e) => setParticipantDemoNotes(e.target.value)}
+                      placeholder="Ej: Presenta Juan Pérez (Sistemas)"
+                      className="w-full p-2.5 rounded-xl border border-blue-200 bg-white text-xs text-gray-900 focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={isSavingDemo || !participantDemoIso}
+                    onClick={async () => {
+                      if (!participantDemoIso) return;
+                      setIsSavingDemo(true);
+                      try {
+                        const formatted = formatDemoDateDisplay(participantDemoIso);
+                        await handleQuickSaveDemo(
+                          project,
+                          {
+                            demoStatus: project.demoStatus === 'approved' ? 'approved' : 'scheduled',
+                            demoIsoDate: participantDemoIso,
+                            demoDate: formatted,
+                            demoMeetingLink: participantDemoLink.trim(),
+                            demoNotes: participantDemoNotes.trim()
+                          },
+                          `¡Listo! Tu Demo ha quedado confirmada para: ${formatted}`
+                        );
+                        setHasUnsavedChanges(false);
+                      } finally {
+                        setIsSavingDemo(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold uppercase tracking-wider shadow-sm transition-all cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>{isSavingDemo ? 'Confirmando...' : 'Confirmar Fecha de Mi Demo'}</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -3437,16 +4280,64 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
-                    Fecha Demo
+                    Fecha y Hora Exacta (para Orden y Alerta 1h Antes)
+                  </label>
+                  <input 
+                    type="datetime-local"
+                    value={editingProject.demoIsoDate || ''}
+                    onChange={(e) => {
+                      const iso = e.target.value;
+                      setEditingProject({
+                        ...editingProject,
+                        demoIsoDate: iso,
+                        demoDate: iso ? formatDemoDateDisplay(iso) : editingProject.demoDate,
+                        demoStatus: iso && editingProject.demoStatus === 'pending' ? 'scheduled' : editingProject.demoStatus
+                      });
+                    }}
+                    className="w-full p-2.5 rounded-xl border border-gray-200 text-xs font-semibold focus:outline-none focus:border-[#CC2027]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
+                    Texto Visible de Fecha Demo
                   </label>
                   <input 
                     type="text"
                     value={editingProject.demoDate || ''}
                     onChange={(e) => setEditingProject({ ...editingProject, demoDate: e.target.value })}
-                    placeholder="Ej: 25 de Noviembre 11:00 AM"
+                    placeholder="Ej: 10 de Diciembre 11:00 AM"
                     className="w-full p-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027]"
                   />
                 </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
+                    Enlace de Videollamada (Meet / Zoom / Teams)
+                  </label>
+                  <input 
+                    type="url"
+                    value={editingProject.demoMeetingLink || ''}
+                    onChange={(e) => setEditingProject({ ...editingProject, demoMeetingLink: e.target.value })}
+                    placeholder="https://meet.google.com/..."
+                    className="w-full p-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
+                  Notas de la Presentación
+                </label>
+                <input 
+                  type="text"
+                  value={editingProject.demoNotes || ''}
+                  onChange={(e) => setEditingProject({ ...editingProject, demoNotes: e.target.value })}
+                  placeholder="Ej: Presenta equipo de Sistemas CHESA"
+                  className="w-full p-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027]"
+                />
               </div>
 
               <div className="pt-4 border-t border-gray-100 flex items-center justify-end gap-3">
