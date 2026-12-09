@@ -13,6 +13,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
+import nodemailer from 'nodemailer';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1054,6 +1055,61 @@ app.delete('/api/users/:id', (req, res) => {
     res.status(200).json({ success: true });
   } catch (error) {
     console.error("Error in DELETE /api/users/:id:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// --- Endpoints de Envío de Correos Corporativos (SMTP) ---
+function createSmtpTransporter() {
+  const host = process.env.SMTP_HOST || 'mail.prosur.com.mx';
+  const port = parseInt(process.env.SMTP_PORT || '465', 10);
+  const user = process.env.SMTP_USER || '';
+  const pass = process.env.SMTP_PASS || '';
+  if (!user || !pass) return null;
+
+  return nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    auth: { user, pass },
+    tls: { rejectUnauthorized: false }
+  });
+}
+
+app.get('/api/email-status', (req, res) => {
+  const configured = Boolean(process.env.SMTP_USER && process.env.SMTP_PASS);
+  res.json({
+    configured,
+    user: process.env.SMTP_USER || null,
+    host: process.env.SMTP_HOST || 'mail.prosur.com.mx',
+    port: parseInt(process.env.SMTP_PORT || '465', 10)
+  });
+});
+
+app.post('/api/send-email', async (req, res) => {
+  try {
+    const { to, subject, text, html, cc, replyTo } = req.body || {};
+    if (!to || !subject || (!text && !html)) {
+      return res.status(400).json({ error: 'Faltan campos obligatorios (to, subject, text/html).' });
+    }
+    const transporter = createSmtpTransporter();
+    if (!transporter) {
+      return res.status(503).json({ error: 'El servidor SMTP no está configurado todavía (faltan SMTP_USER / SMTP_PASS).' });
+    }
+    const fromName = process.env.SMTP_FROM_NAME || 'Gerencia de Mejora Continua - Grupo Prosur';
+    const fromEmail = process.env.SMTP_USER;
+    const info = await transporter.sendMail({
+      from: `"${fromName}" <${fromEmail}>`,
+      to,
+      cc: cc || undefined,
+      replyTo: replyTo || fromEmail,
+      subject,
+      text: text || undefined,
+      html: html || undefined
+    });
+    res.json({ success: true, messageId: info.messageId });
+  } catch (error) {
+    console.error('Error in POST /api/send-email:', error);
     res.status(500).json({ error: error.message });
   }
 });

@@ -583,6 +583,14 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
           if (cleanIncoming.dataSourceTypes && cleanIncoming.dataSourceTypes.length > 0) {
             merged.dataSourceTypes = cleanIncoming.dataSourceTypes;
           }
+          if (cleanIncoming.demoStatus && cleanIncoming.demoStatus !== 'pending') {
+            merged.demoStatus = cleanIncoming.demoStatus;
+          }
+          if (cleanIncoming.demoDate) merged.demoDate = cleanIncoming.demoDate;
+          if (cleanIncoming.demoIsoDate) merged.demoIsoDate = cleanIncoming.demoIsoDate;
+          if (cleanIncoming.demoMeetingLink) merged.demoMeetingLink = cleanIncoming.demoMeetingLink;
+          if (cleanIncoming.demoNotes) merged.demoNotes = cleanIncoming.demoNotes;
+          if (cleanIncoming.demoReminderSent) merged.demoReminderSent = cleanIncoming.demoReminderSent;
         }
 
         projectMap.set(cleanIncoming.id, sanitizeProject(merged));
