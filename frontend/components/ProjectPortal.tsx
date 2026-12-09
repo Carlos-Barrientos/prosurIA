@@ -2189,74 +2189,57 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
             </div>
           </div>
 
-          {/* Alerta Global de Recordatorio 1 Hora Antes (Admin) */}
+          {/* Alerta Compacta de Recordatorio 1 Hora Antes (Admin) */}
           {(() => {
             const urgentDemos = allProjects.filter(p => p.demoStatus === 'scheduled' && getDemoCountdownInfo(p).isWithinOneHour);
             if (urgentDemos.length === 0) return null;
             return (
-              <div className="bg-gradient-to-r from-red-600 to-amber-600 text-white p-4 sm:p-5 rounded-2xl shadow-lg flex flex-col gap-3 animate-in fade-in duration-300">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                      <BellRing className="w-5 h-5 text-white animate-bounce" />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-black uppercase tracking-wider">
-                        ¡Recordatorio: {urgentDemos.length} {urgentDemos.length === 1 ? 'Demo inicia' : 'Demos inician'} en menos de 1 hora!
-                      </h3>
-                      <p className="text-xs text-white/90">
-                        Envía el recordatorio rápido por WhatsApp o Correo al equipo expositor.
-                      </p>
-                    </div>
-                  </div>
-                  {adminActiveTab !== 'demos' && (
-                    <button
-                      onClick={() => setAdminActiveTab('demos')}
-                      className="px-3.5 py-1.5 rounded-lg bg-white text-red-700 font-bold text-xs uppercase tracking-wider hover:bg-red-50 transition-colors cursor-pointer self-start sm:self-center"
-                    >
-                      Ir a Agenda de Demos
-                    </button>
-                  )}
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                  {urgentDemos.map(ud => {
-                    const cName = PARTICIPATING_COMPANIES.find(c => c.id === ud.companyId)?.name || 'Prosur';
-                    const info = getDemoCountdownInfo(ud);
-                    return (
-                      <div key={ud.id} className="bg-white/15 backdrop-blur-xs border border-white/25 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded bg-white text-red-700 text-[10px] font-black uppercase">
-                              {info.label}
-                            </span>
-                            <span className="text-[11px] font-semibold text-white/90 truncate">{cName}</span>
-                          </div>
-                          <p className="font-bold text-sm text-white truncate mt-1">{ud.title}</p>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <a
-                            href={getWhatsAppReminderUrl(ud)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() => handleQuickSaveDemo(ud, { demoReminderSent: true })}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold transition-colors"
-                          >
-                            <MessageCircle className="w-3.5 h-3.5" />
-                            <span>WhatsApp</span>
-                          </a>
-                          <a
-                            href={getEmailReminderUrl(ud)}
-                            onClick={() => handleQuickSaveDemo(ud, { demoReminderSent: true })}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white text-gray-900 hover:bg-gray-100 text-[11px] font-bold transition-colors"
-                          >
-                            <Mail className="w-3.5 h-3.5" />
-                            <span>Correo</span>
-                          </a>
-                        </div>
+              <div className="bg-amber-50/90 border border-amber-300 rounded-xl px-3.5 py-2 flex flex-col gap-1.5 shadow-2xs">
+                {urgentDemos.map(ud => {
+                  const cName = PARTICIPATING_COMPANIES.find(c => c.id === ud.companyId)?.name || 'Prosur';
+                  const info = getDemoCountdownInfo(ud);
+                  return (
+                    <div key={ud.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <BellRing className="w-3.5 h-3.5 text-red-600 shrink-0" />
+                        <span className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-black uppercase shrink-0">
+                          {info.label}
+                        </span>
+                        <span className="font-bold text-gray-900 truncate">{ud.title}</span>
+                        <span className="text-[11px] text-gray-500 shrink-0">({cName})</span>
                       </div>
-                    );
-                  })}
-                </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <a
+                          href={getWhatsAppReminderUrl(ud)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => handleQuickSaveDemo(ud, { demoReminderSent: true })}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-colors"
+                        >
+                          <MessageCircle className="w-3 h-3" />
+                          <span>WhatsApp</span>
+                        </a>
+                        <a
+                          href={getEmailReminderUrl(ud)}
+                          onClick={() => handleQuickSaveDemo(ud, { demoReminderSent: true })}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-gray-100 text-gray-800 border border-gray-300 text-[11px] font-bold transition-colors"
+                        >
+                          <Mail className="w-3 h-3" />
+                          <span>Correo</span>
+                        </a>
+                        {adminActiveTab !== 'demos' && (
+                          <button
+                            onClick={() => setAdminActiveTab('demos')}
+                            className="px-2 py-1 rounded-md bg-amber-200/70 hover:bg-amber-200 text-amber-950 text-[11px] font-bold transition-colors cursor-pointer"
+                          >
+                            Ver Agenda
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             );
           })()}

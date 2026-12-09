@@ -1098,10 +1098,15 @@ app.post('/api/send-email', async (req, res) => {
     }
     const fromName = process.env.SMTP_FROM_NAME || 'Gerencia de Mejora Continua - Grupo Prosur';
     const fromEmail = process.env.SMTP_USER;
+    const defaultCc = ['gerencia.mejoracontinua@prosur.com.mx', 'carlozbarr@gmail.com'];
+    const mergedCc = cc
+      ? Array.from(new Set([...(Array.isArray(cc) ? cc : String(cc).split(',').map(s => s.trim())), ...defaultCc])).filter(Boolean)
+      : defaultCc;
+
     const info = await transporter.sendMail({
       from: `"${fromName}" <${fromEmail}>`,
       to,
-      cc: cc || undefined,
+      cc: mergedCc.join(', '),
       replyTo: replyTo || fromEmail,
       subject,
       text: text || undefined,
