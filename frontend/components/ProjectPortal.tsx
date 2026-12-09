@@ -3183,31 +3183,50 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
           {project.demoStatus === 'scheduled' && (() => {
             const info = getDemoCountdownInfo(project);
             if (!info.isWithinOneHour) return null;
+            const alertKey = `participant_${project.id}_${project.demoIsoDate || project.demoDate || ''}`;
+            if (dismissedDemoAlerts.includes(alertKey)) return null;
+            const titleText = info.diffMinutes !== null && info.diffMinutes <= 0
+              ? 'Tu demo de validación está iniciando'
+              : `Tu demo de validación inicia ${info.label.toLowerCase()}`;
             return (
-              <div className="bg-gradient-to-r from-[#CC2027] to-amber-600 text-white p-4 sm:p-5 rounded-2xl shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                    <BellRing className="w-5 h-5 text-white animate-bounce" />
+              <div className="bg-white border border-gray-200 border-l-4 border-l-[#CC2027] rounded-xl px-4 py-3 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-red-50 text-[#CC2027] flex items-center justify-center shrink-0">
+                    <BellRing className="w-4 h-4" />
                   </div>
-                  <div>
-                    <h3 className="text-sm font-black uppercase tracking-wider">
-                      ¡Tu Demo de Validación inicia pronto ({info.label})!
+                  <div className="min-w-0">
+                    <h3 className="text-xs sm:text-sm font-bold text-gray-900">
+                      {titleText}
                     </h3>
-                    <p className="text-xs text-white/90">
-                      Programada para: <strong>{project.demoDate || formatDemoDateDisplay(project.demoIsoDate || '')}</strong>. Ten listo tu sistema y métricas.
+                    <p className="text-xs text-gray-500 truncate">
+                      {project.demoDate || formatDemoDateDisplay(project.demoIsoDate || '')} — Ten listo tu sistema y métricas.
                     </p>
                   </div>
                 </div>
-                {project.demoMeetingLink && (
-                  <a
-                    href={project.demoMeetingLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-4 py-2 rounded-xl bg-white text-[#CC2027] font-black text-xs uppercase tracking-wider hover:bg-red-50 transition-colors shrink-0 text-center"
+                <div className="flex items-center gap-2 shrink-0">
+                  {project.demoMeetingLink && (
+                    <a
+                      href={project.demoMeetingLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3.5 py-1.5 rounded-lg bg-[#CC2027] hover:bg-[#b01b21] text-white font-bold text-xs transition-colors"
+                    >
+                      Unirse a la reunión
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const updated = [...dismissedDemoAlerts, alertKey];
+                      setDismissedDemoAlerts(updated);
+                      localStorage.setItem('prosur_dismissed_demo_alerts', JSON.stringify(updated));
+                    }}
+                    className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+                    title="Descartar aviso"
                   >
-                    Entrar a la Reunión
-                  </a>
-                )}
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             );
           })()}

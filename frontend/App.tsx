@@ -755,21 +755,21 @@ export default function App() {
 
       {/* Aviso Oficial de Demos en Curso */}
       <div className="bg-[#111827] text-white border-b border-gray-800">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-2.5 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-3 text-center sm:text-left">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#CC2027] text-white text-[10px] font-black uppercase tracking-widest shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
-              Demos en Curso
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#CC2027] text-white text-[10px] font-bold uppercase tracking-wider shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
+              Demos en curso
             </span>
-            <p className="text-xs sm:text-sm font-medium text-gray-100">
-              <strong>¡Ya se están presentando los demos de validación!</strong> Tienen hasta el <strong className="text-amber-300 underline decoration-amber-400/50">10 de enero de 2027</strong> para presentar todos los proyectos.
+            <p className="text-xs sm:text-sm text-gray-200">
+              Ya iniciaron las presentaciones de validación. Fecha límite: <strong className="text-white font-semibold">10 de enero de 2027</strong>.
             </p>
           </div>
           <button
             onClick={() => { setPortalCategory(null); handleSetView('portal'); }}
-            className="px-4 py-1.5 rounded-full bg-white hover:bg-gray-100 text-gray-900 text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer shrink-0 shadow-xs"
+            className="px-4 py-1.5 rounded-lg bg-white hover:bg-gray-100 text-gray-900 text-xs font-bold transition-colors cursor-pointer shrink-0"
           >
-            Agendar / Confirmar Demo →
+            Agendar demo →
           </button>
         </div>
       </div>
