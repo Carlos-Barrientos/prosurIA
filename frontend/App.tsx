@@ -753,6 +753,27 @@ export default function App() {
         </div>
       </div>
 
+      {/* Aviso Oficial de Demos en Curso */}
+      <div className="bg-[#111827] text-white border-b border-gray-800">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="flex items-center gap-3 text-center sm:text-left">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#CC2027] text-white text-[10px] font-black uppercase tracking-widest shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
+              Demos en Curso
+            </span>
+            <p className="text-xs sm:text-sm font-medium text-gray-100">
+              <strong>¡Ya se están presentando los demos de validación!</strong> Tienen hasta el <strong className="text-amber-300 underline decoration-amber-400/50">10 de enero de 2027</strong> para presentar todos los proyectos.
+            </p>
+          </div>
+          <button
+            onClick={() => { setPortalCategory(null); handleSetView('portal'); }}
+            className="px-4 py-1.5 rounded-full bg-white hover:bg-gray-100 text-gray-900 text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer shrink-0 shadow-xs"
+          >
+            Agendar / Confirmar Demo →
+          </button>
+        </div>
+      </div>
+
       {/* Hero Split Section */}
       <section className="w-full h-[70vh] flex flex-col md:flex-row">
         <div className="w-full md:w-1/2 h-full relative group overflow-hidden">
@@ -1121,13 +1142,13 @@ export default function App() {
             <div className="group p-8 rounded-2xl bg-gray-50/70 border border-gray-200/80 hover:border-[#E30613]/40 hover:bg-white hover:shadow-md transition-all duration-300">
               <div className="flex items-center justify-between mb-4">
                 <span className="text-[#E30613] text-[11px] font-black tracking-[0.15em] uppercase">FASE 2</span>
-                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">En Proceso</span>
+                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">Presentando Demos</span>
               </div>
               <h3 className="text-2xl font-black text-gray-900 mb-3">Validación</h3>
-              <p className="text-gray-500 text-sm leading-relaxed mb-6">Admisibilidad, mentoría y auditoría de la evidencia en operación real.</p>
+              <p className="text-gray-500 text-sm leading-relaxed mb-6">Presentación de demos en vivo, admisibilidad y auditoría de la evidencia en operación real.</p>
               <div className="pt-4 border-t border-gray-200/80 flex items-center gap-2 text-xs font-bold text-gray-900">
                 <Calendar className="w-4 h-4 text-[#E30613]" />
-                <span className="uppercase tracking-wider">Hasta el 15 de Diciembre 2026</span>
+                <span className="uppercase tracking-wider">Hasta el 10 de Enero 2027</span>
               </div>
             </div>
 
