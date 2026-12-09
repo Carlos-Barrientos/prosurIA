@@ -2581,16 +2581,6 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                       {notificationsEnabled ? <BellRing className="w-4 h-4 text-emerald-600" /> : <Bell className="w-4 h-4 text-amber-600" />}
                       <span>{notificationsEnabled ? 'Alertas 1h Antes Activas' : 'Activar Alertas 1h Antes'}</span>
                     </button>
-
-                    <a
-                      href="https://calendly.com/app/scheduled_events/user/me"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gray-900 hover:bg-black text-white text-xs font-bold transition-colors"
-                    >
-                      <span>Ver Eventos en Calendly</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
                   </div>
                 </div>
 
@@ -2670,7 +2660,14 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
 
                             {/* Bloque Central: Proyecto y Responsable */}
                             <div className="flex-1 min-w-0 space-y-1">
-                              <h4 className="text-sm font-black text-gray-900 truncate">{p.title}</h4>
+                              <button
+                                type="button"
+                                onClick={() => openProjectSheet(p)}
+                                className="text-sm font-black text-gray-900 hover:text-[#CC2027] truncate text-left block w-full transition-colors cursor-pointer"
+                                title="Abrir ficha del proyecto"
+                              >
+                                {p.title}
+                              </button>
                               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
                                 <span className="flex items-center gap-1">
                                   <User className="w-3.5 h-3.5 text-gray-400" />
@@ -2746,6 +2743,16 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                               </select>
 
                               <button
+                                type="button"
+                                onClick={() => openProjectSheet(p)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-gray-900 hover:bg-black text-white text-[11px] font-bold transition-colors cursor-pointer"
+                                title="Ver ficha completa del proyecto"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>Ver ficha</span>
+                              </button>
+
+                              <button
                                 onClick={() => setEditingProject(p)}
                                 className="p-1.5 rounded-lg border border-gray-200 hover:bg-gray-100 text-gray-600 cursor-pointer"
                                 title="Editar fecha, hora o enlace"
@@ -2789,18 +2796,35 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                                   </div>
                                 </td>
                                 <td className="py-3 px-4 font-bold text-gray-900">
-                                  {p.title}
+                                  <button
+                                    type="button"
+                                    onClick={() => openProjectSheet(p)}
+                                    className="hover:text-[#CC2027] text-left transition-colors cursor-pointer"
+                                    title="Abrir ficha del proyecto"
+                                  >
+                                    {p.title}
+                                  </button>
                                   <span className="ml-2 text-[10px] font-bold px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">Cat. {p.categoryId}</span>
                                 </td>
                                 <td className="py-3 px-4 text-gray-500 font-mono text-[11px]">{p.userId}</td>
                                 <td className="py-3 px-4 text-right">
-                                  <button
-                                    onClick={() => setEditingProject({ ...p, demoStatus: 'scheduled' })}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition-colors cursor-pointer"
-                                  >
-                                    <Calendar className="w-3.5 h-3.5" />
-                                    <span>Asignar Fecha y Hora</span>
-                                  </button>
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => openProjectSheet(p)}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-gray-900 hover:bg-black text-white text-[11px] font-bold transition-colors cursor-pointer"
+                                    >
+                                      <Eye className="w-3.5 h-3.5" />
+                                      <span>Ver ficha</span>
+                                    </button>
+                                    <button
+                                      onClick={() => setEditingProject({ ...p, demoStatus: 'scheduled' })}
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition-colors cursor-pointer"
+                                    >
+                                      <Calendar className="w-3.5 h-3.5" />
+                                      <span>Asignar Fecha y Hora</span>
+                                    </button>
+                                  </div>
                                 </td>
                               </tr>
                             );
@@ -2822,7 +2846,12 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                       {reviewedDemos.map(p => {
                         const companyObj = PARTICIPATING_COMPANIES.find(c => c.id === p.companyId) || PARTICIPATING_COMPANIES[0];
                         return (
-                          <div key={p.id} className="bg-white rounded-xl border border-gray-200 p-4 flex items-center justify-between gap-3">
+                          <div
+                            key={p.id}
+                            onClick={() => openProjectSheet(p)}
+                            className="bg-white rounded-xl border border-gray-200 hover:border-gray-300 hover:shadow-xs p-4 flex items-center justify-between gap-3 cursor-pointer transition-all group"
+                            title="Abrir ficha del proyecto"
+                          >
                             <div className="min-w-0">
                               <div className="flex items-center gap-2 mb-1">
                                 <img src={companyObj.logo} alt={companyObj.name} className="h-4 max-w-[50px] object-contain" />
@@ -2832,11 +2861,15 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                                   {p.demoStatus === 'approved' ? '✓ Aprobado 15 Ene' : 'Requiere Ajustes'}
                                 </span>
                               </div>
-                              <p className="text-xs font-bold text-gray-900 truncate">{p.title}</p>
+                              <p className="text-xs font-bold text-gray-900 group-hover:text-[#CC2027] truncate transition-colors">{p.title}</p>
                               {p.demoDate && <p className="text-[11px] text-gray-500">{p.demoDate}</p>}
                             </div>
                             <button
-                              onClick={() => setEditingProject(p)}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingProject(p);
+                              }}
                               className="p-1.5 rounded-lg border border-gray-200 hover:bg-gray-100 text-gray-600 cursor-pointer shrink-0"
                               title="Editar"
                             >
