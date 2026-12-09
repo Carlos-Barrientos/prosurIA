@@ -1782,6 +1782,20 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
     setNewMilestoneDesc('');
   };
 
+  const openProjectSheet = (targetProj: ProjectData) => {
+    const safeP = sanitizeProject(targetProj);
+    setProject(safeP);
+    const projectOwner = (allUsers || []).find(
+      u => u && u.email && safeP.userId && u.email.toLowerCase().trim() === safeP.userId.toLowerCase().trim()
+    );
+    setCurrentUser({
+      email: safeP.userId || ('participante@' + safeP.companyId + '.com'),
+      name: projectOwner?.name || safeP.members?.[0]?.name || safeP.title || 'Participante',
+      role: 'participant',
+      companyId: safeP.companyId || 'prosur'
+    });
+  };
+
   const getYouTubeEmbedUrl = (url: string) => {
     if (!url) return null;
     const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
@@ -2206,29 +2220,44 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
             });
             if (urgentDemos.length === 0) return null;
             return (
-              <div className="bg-amber-50/90 border border-amber-300 rounded-xl px-3.5 py-2 flex flex-col gap-1.5 shadow-2xs">
+              <div className="bg-white border border-gray-200 border-l-4 border-l-[#CC2027] rounded-xl px-4 py-2 shadow-2xs divide-y divide-gray-100">
                 {urgentDemos.map(ud => {
                   const cName = PARTICIPATING_COMPANIES.find(c => c.id === ud.companyId)?.name || 'Prosur';
                   const info = getDemoCountdownInfo(ud);
                   const alertKey = `${ud.id}_${ud.demoIsoDate || ud.demoDate || ''}`;
                   return (
-                    <div key={ud.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <BellRing className="w-3.5 h-3.5 text-red-600 shrink-0" />
-                        <span className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-black uppercase shrink-0">
+                    <div key={ud.id} className="py-1.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <BellRing className="w-3.5 h-3.5 text-[#CC2027] shrink-0" />
+                        <span className="px-2 py-0.5 rounded-md bg-red-50 text-[#CC2027] border border-red-200 text-[10px] font-bold uppercase shrink-0">
                           {info.label}
                         </span>
-                        <span className="font-bold text-gray-900 truncate">{ud.title}</span>
-                        <span className="text-[11px] text-gray-500 shrink-0">({cName})</span>
+                        <button
+                          type="button"
+                          onClick={() => openProjectSheet(ud)}
+                          className="font-bold text-gray-900 hover:text-[#CC2027] truncate text-left transition-colors cursor-pointer"
+                          title="Abrir ficha del proyecto"
+                        >
+                          {ud.title}
+                        </button>
+                        <span className="text-[11px] text-gray-400 shrink-0">{cName}</span>
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openProjectSheet(ud)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-gray-900 hover:bg-black text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                        >
+                          <Eye className="w-3 h-3" />
+                          <span>Ver ficha</span>
+                        </button>
                         <a
                           href={getWhatsAppReminderUrl(ud)}
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={() => handleQuickSaveDemo(ud, { demoReminderSent: true })}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-semibold transition-colors"
                         >
                           <MessageCircle className="w-3 h-3" />
                           <span>WhatsApp</span>
@@ -2236,7 +2265,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                         <a
                           href={getEmailReminderUrl(ud)}
                           onClick={() => handleQuickSaveDemo(ud, { demoReminderSent: true })}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-gray-100 text-gray-800 border border-gray-300 text-[11px] font-bold transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 text-[11px] font-semibold transition-colors"
                         >
                           <Mail className="w-3 h-3" />
                           <span>Correo</span>
@@ -2244,9 +2273,9 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                         {adminActiveTab !== 'demos' && (
                           <button
                             onClick={() => setAdminActiveTab('demos')}
-                            className="px-2 py-1 rounded-md bg-amber-200/70 hover:bg-amber-200 text-amber-950 text-[11px] font-bold transition-colors cursor-pointer"
+                            className="px-2.5 py-1 rounded-md bg-gray-100 hover:bg-gray-200 text-gray-700 text-[11px] font-semibold transition-colors cursor-pointer"
                           >
-                            Ver Agenda
+                            Agenda
                           </button>
                         )}
                         <button
@@ -2256,8 +2285,8 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                             setDismissedDemoAlerts(updated);
                             localStorage.setItem('prosur_dismissed_demo_alerts', JSON.stringify(updated));
                           }}
-                          className="p-1 rounded-md text-amber-700 hover:text-red-700 hover:bg-amber-200/60 transition-colors cursor-pointer"
-                          title="Descartar esta alerta"
+                          className="p-1 rounded-md text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+                          title="Descartar aviso"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -2963,17 +2992,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                           </button>
 
                           <button 
-                            onClick={() => {
-                              const safeP = sanitizeProject(p);
-                              setProject(safeP);
-                              const projectOwner = (allUsers || []).find(u => u && u.email && safeP.userId && u.email.toLowerCase().trim() === safeP.userId.toLowerCase().trim());
-                              setCurrentUser({
-                                email: safeP.userId || ('participante@' + safeP.companyId + '.com'),
-                                name: projectOwner?.name || safeP.members?.[0]?.name || safeP.title || 'Participante',
-                                role: 'participant',
-                                companyId: safeP.companyId || 'prosur'
-                              });
-                            }}
+                            onClick={() => openProjectSheet(p)}
                             className="px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer"
                           >
                             Ver Ficha
