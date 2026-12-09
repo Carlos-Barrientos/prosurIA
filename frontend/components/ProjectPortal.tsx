@@ -403,6 +403,14 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
   const [adminCategoryFilter, setAdminCategoryFilter] = useState<string>('all');
   const [adminSortOrder, setAdminSortOrder] = useState<'oldest' | 'newest' | 'updated'>('oldest');
   const [adminSearch, setAdminSearch] = useState('');
+  const [dismissedDemoAlerts, setDismissedDemoAlerts] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('prosur_dismissed_demo_alerts');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
   const [adminActiveTab, setAdminActiveTab] = useState<'projects' | 'users' | 'demos'>('projects');
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(() => {
@@ -2191,13 +2199,18 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
 
           {/* Alerta Compacta de Recordatorio 1 Hora Antes (Admin) */}
           {(() => {
-            const urgentDemos = allProjects.filter(p => p.demoStatus === 'scheduled' && getDemoCountdownInfo(p).isWithinOneHour);
+            const urgentDemos = allProjects.filter(p => {
+              if (p.demoStatus !== 'scheduled' || !getDemoCountdownInfo(p).isWithinOneHour) return false;
+              const alertKey = `${p.id}_${p.demoIsoDate || p.demoDate || ''}`;
+              return !dismissedDemoAlerts.includes(alertKey);
+            });
             if (urgentDemos.length === 0) return null;
             return (
               <div className="bg-amber-50/90 border border-amber-300 rounded-xl px-3.5 py-2 flex flex-col gap-1.5 shadow-2xs">
                 {urgentDemos.map(ud => {
                   const cName = PARTICIPATING_COMPANIES.find(c => c.id === ud.companyId)?.name || 'Prosur';
                   const info = getDemoCountdownInfo(ud);
+                  const alertKey = `${ud.id}_${ud.demoIsoDate || ud.demoDate || ''}`;
                   return (
                     <div key={ud.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-2 min-w-0">
@@ -2236,6 +2249,18 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                             Ver Agenda
                           </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = [...dismissedDemoAlerts, alertKey];
+                            setDismissedDemoAlerts(updated);
+                            localStorage.setItem('prosur_dismissed_demo_alerts', JSON.stringify(updated));
+                          }}
+                          className="p-1 rounded-md text-amber-700 hover:text-red-700 hover:bg-amber-200/60 transition-colors cursor-pointer"
+                          title="Descartar esta alerta"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </div>
                   );
