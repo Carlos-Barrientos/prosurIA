@@ -139,6 +139,17 @@ export interface ProjectData {
   demoMeetingLink?: string;
   demoNotes?: string;
   demoReminderSent?: boolean;
+  juryScores?: {
+    economic: number;
+    efficiency: number;
+    functionality: number;
+    scalability: number;
+    connectivity: number;
+  };
+  juryTotal?: number;
+  juryComment?: string;
+  juryEvaluatedBy?: string;
+  juryEvaluatedAt?: string;
   complianceChecks: { [key: string]: any };
   securityChecks: { [key: string]: boolean };
   createdAt?: string;
@@ -296,6 +307,11 @@ export const sanitizeProject = (p: any): ProjectData => {
     demoMeetingLink: resolvedDemoMeetingLink,
     demoNotes: resolvedDemoNotes,
     demoReminderSent: resolvedDemoReminderSent,
+    juryScores: p.juryScores || p.complianceChecks?._juryScores || p.compliance_checks?._juryScores || undefined,
+    juryTotal: typeof p.juryTotal === 'number' ? p.juryTotal : (typeof p.complianceChecks?._juryTotal === 'number' ? p.complianceChecks._juryTotal : (typeof p.compliance_checks?._juryTotal === 'number' ? p.compliance_checks._juryTotal : undefined)),
+    juryComment: p.juryComment || p.complianceChecks?._juryComment || p.compliance_checks?._juryComment || '',
+    juryEvaluatedBy: p.juryEvaluatedBy || p.complianceChecks?._juryEvaluatedBy || p.compliance_checks?._juryEvaluatedBy || '',
+    juryEvaluatedAt: p.juryEvaluatedAt || p.complianceChecks?._juryEvaluatedAt || p.compliance_checks?._juryEvaluatedAt || '',
     complianceChecks: {
       problem_defined: Boolean(p.complianceChecks?.problem_defined ?? p.compliance_checks?.problem_defined),
       functional_solution: Boolean(p.complianceChecks?.functional_solution ?? p.compliance_checks?.functional_solution),
@@ -307,7 +323,12 @@ export const sanitizeProject = (p: any): ProjectData => {
       _demoIsoDate: resolvedDemoIsoDate,
       _demoMeetingLink: resolvedDemoMeetingLink,
       _demoNotes: resolvedDemoNotes,
-      _demoReminderSent: resolvedDemoReminderSent
+      _demoReminderSent: resolvedDemoReminderSent,
+      _juryScores: p.juryScores || p.complianceChecks?._juryScores || p.compliance_checks?._juryScores || undefined,
+      _juryTotal: typeof p.juryTotal === 'number' ? p.juryTotal : (typeof p.complianceChecks?._juryTotal === 'number' ? p.complianceChecks._juryTotal : (typeof p.compliance_checks?._juryTotal === 'number' ? p.compliance_checks._juryTotal : undefined)),
+      _juryComment: p.juryComment || p.complianceChecks?._juryComment || p.compliance_checks?._juryComment || '',
+      _juryEvaluatedBy: p.juryEvaluatedBy || p.complianceChecks?._juryEvaluatedBy || p.compliance_checks?._juryEvaluatedBy || '',
+      _juryEvaluatedAt: p.juryEvaluatedAt || p.complianceChecks?._juryEvaluatedAt || p.compliance_checks?._juryEvaluatedAt || ''
     },
     securityChecks: {
       no_hardcoded_keys: Boolean(p.securityChecks?.no_hardcoded_keys ?? p.security_checks?.no_hardcoded_keys),
@@ -430,6 +451,10 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
   const [participantDemoLink, setParticipantDemoLink] = useState<string>('');
   const [participantDemoNotes, setParticipantDemoNotes] = useState<string>('');
   const [isSavingDemo, setIsSavingDemo] = useState<boolean>(false);
+  const [evaluatingProject, setEvaluatingProject] = useState<ProjectData | null>(null);
+  const [juryScoresDraft, setJuryScoresDraft] = useState({ economic: 20, efficiency: 20, functionality: 16, scalability: 16, connectivity: 8 });
+  const [juryCommentDraft, setJuryCommentDraft] = useState<string>('');
+  const [isSavingJury, setIsSavingJury] = useState<boolean>(false);
   
   // Control de cambios no guardados en el proyecto
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
@@ -1683,7 +1708,12 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
           _demoIsoDate: safeProj.demoIsoDate || '',
           _demoMeetingLink: safeProj.demoMeetingLink || '',
           _demoNotes: safeProj.demoNotes || '',
-          _demoReminderSent: Boolean(safeProj.demoReminderSent)
+          _demoReminderSent: Boolean(safeProj.demoReminderSent),
+          _juryScores: safeProj.juryScores,
+          _juryTotal: safeProj.juryTotal,
+          _juryComment: safeProj.juryComment || '',
+          _juryEvaluatedBy: safeProj.juryEvaluatedBy || '',
+          _juryEvaluatedAt: safeProj.juryEvaluatedAt || ''
         },
         security_checks: safeProj.securityChecks,
         updated_at: safeProj.updatedAt
@@ -1856,7 +1886,12 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
           _demoIsoDate: safeProj.demoIsoDate || '',
           _demoMeetingLink: safeProj.demoMeetingLink || '',
           _demoNotes: safeProj.demoNotes || '',
-          _demoReminderSent: Boolean(safeProj.demoReminderSent)
+          _demoReminderSent: Boolean(safeProj.demoReminderSent),
+          _juryScores: safeProj.juryScores,
+          _juryTotal: safeProj.juryTotal,
+          _juryComment: safeProj.juryComment || '',
+          _juryEvaluatedBy: safeProj.juryEvaluatedBy || '',
+          _juryEvaluatedAt: safeProj.juryEvaluatedAt || ''
         },
         security_checks: safeProj.securityChecks,
         updated_at: safeProj.updatedAt
@@ -1959,11 +1994,27 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
     });
   };
 
-  const getYouTubeEmbedUrl = (url: string) => {
+  const getYouTubeVideoId = (url: string) => {
     if (!url) return null;
-    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=|shorts\/)([^#\&\?]*).*/;
     const match = url.match(regExp);
-    return (match && match[2].length === 11) ? `https://www.youtube.com/embed/${match[2]}` : null;
+    return (match && match[2].length === 11) ? match[2] : null;
+  };
+
+  const getYouTubeEmbedUrl = (url: string) => {
+    const id = getYouTubeVideoId(url);
+    return id ? `https://www.youtube.com/embed/${id}` : null;
+  };
+
+  const getYouTubeThumbnailUrl = (url: string) => {
+    const id = getYouTubeVideoId(url);
+    return id ? `https://img.youtube.com/vi/${id}/hqdefault.jpg` : null;
+  };
+
+  const openJuryEvaluation = (p: ProjectData) => {
+    setEvaluatingProject(p);
+    setJuryScoresDraft(p.juryScores || { economic: 20, efficiency: 20, functionality: 16, scalability: 16, connectivity: 8 });
+    setJuryCommentDraft(p.juryComment || '');
   };
 
   const getProjectRegisteredTimestamp = (p: ProjectData): number => {
@@ -2685,151 +2736,96 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
             </div>
           </div>
 
-          {/* Barra de Filtros: Empresa y Categoría */}
-          <div className="bg-white p-3.5 rounded-2xl border border-gray-200 shadow-2xs space-y-2.5">
-            {/* Fila 1: Filtro por Empresa */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
+          {/* Barra de Filtros Limpia y Estética */}
+          <div className="bg-white px-5 py-4 rounded-2xl border border-gray-200/90 shadow-2xs space-y-3">
+            {/* Fila 1: Empresas en píldoras limpias */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1.5 mr-1 w-24 shrink-0">
-                  <Building2 className="w-3.5 h-3.5 text-gray-400" />
-                  Empresa:
-                </span>
-
-                <select
-                  value={adminCompanyFilter}
-                  onChange={(e) => setAdminCompanyFilter(e.target.value)}
-                  className="bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-gray-800 focus:outline-hidden focus:border-gray-400 cursor-pointer"
-                >
-                  <option value="all">Todas las Empresas ({adminActiveTab === 'projects' ? allProjects.length : allUsers.length})</option>
-                  {PARTICIPATING_COMPANIES.map(c => {
-                    const count = adminActiveTab === 'projects'
-                      ? allProjects.filter(p => p.companyId === c.id).length
-                      : allUsers.filter(u => u.companyId === c.id).length;
-                    return (
-                      <option key={c.id} value={c.id}>{c.name} ({count})</option>
-                    );
-                  })}
-                </select>
-
                 <button
                   onClick={() => setAdminCompanyFilter('all')}
-                  className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                     adminCompanyFilter === 'all'
-                      ? 'bg-gray-900 text-white shadow-2xs'
+                      ? 'bg-[#CC2027] text-white shadow-xs'
                       : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
                   }`}
                 >
-                  Todas
+                  Todas ({adminActiveTab === 'users' ? allUsers.length : adminActiveTab === 'jury' ? allProjects.filter(p => p.demoStatus === 'approved').length : allProjects.length})
                 </button>
 
                 {PARTICIPATING_COMPANIES.filter(c => {
-                  const count = adminActiveTab === 'projects'
-                    ? allProjects.filter(p => p.companyId === c.id).length
-                    : allUsers.filter(u => u.companyId === c.id).length;
-                  return count > 0;
+                  const list = adminActiveTab === 'users'
+                    ? allUsers
+                    : adminActiveTab === 'jury'
+                      ? allProjects.filter(p => p.demoStatus === 'approved')
+                      : allProjects;
+                  return list.some(item => item.companyId === c.id);
                 }).map(c => {
-                  const count = adminActiveTab === 'projects'
-                    ? allProjects.filter(p => p.companyId === c.id).length
-                    : allUsers.filter(u => u.companyId === c.id).length;
+                  const list = adminActiveTab === 'users'
+                    ? allUsers
+                    : adminActiveTab === 'jury'
+                      ? allProjects.filter(p => p.demoStatus === 'approved')
+                      : allProjects;
+                  const count = list.filter(item => item.companyId === c.id).length;
                   const isSelected = adminCompanyFilter === c.id;
                   return (
                     <button
                       key={c.id}
                       onClick={() => setAdminCompanyFilter(c.id)}
-                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer ${
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-[#CC2027] text-white shadow-2xs font-bold'
+                          ? 'bg-[#CC2027] text-white shadow-xs'
                           : 'bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200'
                       }`}
                     >
-                      <img src={c.logo} alt={c.name} className="h-3 max-w-[36px] object-contain" />
+                      <img src={c.logo} alt={c.name} className="h-3.5 max-w-[32px] object-contain" />
                       <span>{c.name}</span>
-                      <span className={`text-[10px] font-mono ${isSelected ? 'text-white/90 font-bold' : 'text-gray-400'}`}>({count})</span>
+                      <span className={`text-[10px] font-mono ${isSelected ? 'text-white/90' : 'text-gray-400'}`}>({count})</span>
                     </button>
                   );
                 })}
               </div>
+
+              <span className="text-xs font-medium text-gray-500 shrink-0">
+                Mostrando <strong className="text-gray-900">{adminActiveTab === 'users' ? filteredUsers.length : adminActiveTab === 'jury' ? filteredProjects.filter(p => p.demoStatus === 'approved').length : filteredProjects.length}</strong> {adminActiveTab === 'users' ? 'usuarios' : 'proyectos'}
+              </span>
             </div>
 
-            {/* Separador sutil */}
-            <div className="border-t border-gray-100" />
-
-            {/* Fila 2: Filtro por Categoría */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1.5 mr-1 w-24 shrink-0">
-                  <Layers className="w-3.5 h-3.5 text-gray-400" />
+            {/* Fila 2: Categorías + Orden */}
+            <div className="pt-2.5 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider mr-1">
                   Categoría:
                 </span>
-
-                <select
-                  value={adminCategoryFilter}
-                  onChange={(e) => setAdminCategoryFilter(e.target.value)}
-                  className="bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-gray-800 focus:outline-hidden focus:border-gray-400 cursor-pointer"
-                >
-                  <option value="all">Todas las Categorías ({adminActiveTab === 'projects' ? allProjects.length : allUsers.length})</option>
-                  {CATEGORIES.map(cat => {
-                    const count = adminActiveTab === 'projects'
-                      ? allProjects.filter(p => p.categoryId === cat.id).length
-                      : allUsers.filter(u => u.categoryId === cat.id).length;
-                    return (
-                      <option key={cat.id} value={cat.id}>Cat. {cat.id}: {cat.name} ({count})</option>
-                    );
-                  })}
-                </select>
-
                 <button
                   onClick={() => setAdminCategoryFilter('all')}
-                  className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                     adminCategoryFilter === 'all'
-                      ? 'bg-gray-900 text-white shadow-2xs'
-                      : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                      ? 'bg-gray-900 text-white'
+                      : 'bg-gray-100 hover:bg-gray-200 text-gray-600'
                   }`}
                 >
                   Todas
                 </button>
-
                 {CATEGORIES.map(cat => {
-                  const count = adminActiveTab === 'projects'
-                    ? allProjects.filter(p => p.categoryId === cat.id).length
-                    : allUsers.filter(u => u.categoryId === cat.id).length;
                   const isSelected = adminCategoryFilter === cat.id;
                   return (
                     <button
                       key={cat.id}
                       onClick={() => setAdminCategoryFilter(cat.id)}
-                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-all cursor-pointer ${
+                      className={`px-3 py-1 rounded-full text-xs font-medium transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-[#CC2027] text-white shadow-2xs font-bold'
-                          : 'bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200'
+                          ? 'bg-gray-900 text-white font-semibold'
+                          : 'bg-gray-50 hover:bg-gray-100 text-gray-600 border border-gray-200'
                       }`}
                       title={cat.name}
                     >
-                      <span className={`text-[10px] font-black uppercase px-1 py-0.2 rounded ${isSelected ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-700'}`}>
-                        {cat.id}
-                      </span>
-                      <span>{cat.name.split(',')[0]}</span>
-                      <span className={`text-[10px] font-mono ${isSelected ? 'text-white/90 font-bold' : 'text-gray-400'}`}>({count})</span>
+                      {cat.id} · {cat.name.split(',')[0]}
                     </button>
                   );
                 })}
               </div>
 
-              <div className="flex items-center gap-2.5 ml-auto flex-wrap">
-                <div className="flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-gray-400" />
-                  <select
-                    value={adminSortOrder}
-                    onChange={(e) => setAdminSortOrder(e.target.value as any)}
-                    className="bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1 text-[11px] font-bold text-gray-700 focus:outline-hidden focus:border-gray-400 cursor-pointer"
-                    title="Ordenar proyectos o usuarios"
-                  >
-                    <option value="oldest">Orden de Registro (1° → Último)</option>
-                    <option value="newest">Más Recientes Primero</option>
-                    <option value="updated">Última Actualización</option>
-                  </select>
-                </div>
-
+              <div className="flex items-center gap-2 ml-auto">
                 {(adminCompanyFilter !== 'all' || adminCategoryFilter !== 'all' || adminSearch) && (
                   <button
                     onClick={() => {
@@ -2837,16 +2833,22 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                       setAdminCategoryFilter('all');
                       setAdminSearch('');
                     }}
-                    className="flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors cursor-pointer"
-                    title="Restablecer todos los filtros"
+                    className="flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-full transition-colors cursor-pointer"
                   >
                     <X className="w-3 h-3" />
-                    <span>Limpiar filtros</span>
+                    <span>Limpiar</span>
                   </button>
                 )}
-                <span className="text-xs font-mono font-semibold text-gray-500 bg-gray-50 px-2.5 py-1 rounded-md border border-gray-200">
-                  {adminActiveTab === 'users' ? filteredUsers.length : filteredProjects.length} resultado(s)
-                </span>
+                <select
+                  value={adminSortOrder}
+                  onChange={(e) => setAdminSortOrder(e.target.value as any)}
+                  className="bg-gray-50 border border-gray-200 rounded-full px-3 py-1 text-[11px] font-semibold text-gray-700 focus:outline-hidden cursor-pointer"
+                  title="Ordenar"
+                >
+                  <option value="oldest">1° en registrarse → Último</option>
+                  <option value="newest">Más recientes primero</option>
+                  <option value="updated">Última actualización</option>
+                </select>
               </div>
             </div>
           </div>
@@ -2854,30 +2856,30 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
           {/* VISTA 2: MÓDULO DE JURADO (SOLO DEMOS APROBADAS Y VIDEOS) */}
           {adminActiveTab === 'jury' ? (() => {
             const approvedProjects = filteredProjects.filter(p => p.demoStatus === 'approved');
-            const withVideoCount = approvedProjects.filter(p => Boolean(p.youtubeUrl && p.youtubeUrl.trim())).length;
+            const evaluatedCount = approvedProjects.filter(p => typeof p.juryTotal === 'number').length;
 
             return (
               <div className="space-y-6">
-                <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <div className="bg-white px-5 py-4 rounded-2xl border border-gray-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                       <Award className="w-5 h-5" />
                     </div>
                     <div>
-                      <h2 className="text-base font-black text-gray-900 uppercase tracking-tight">
-                        Módulo de Jurado — Finalistas Aprobados
+                      <h2 className="text-sm sm:text-base font-black text-gray-900 uppercase tracking-tight">
+                        Portal del Jurado — Evaluación de Finalistas
                       </h2>
-                      <p className="text-xs text-gray-500 mt-0.5">
-                        Visualización exclusiva para administradores de los proyectos aprobados y sus videos de demostración.
+                      <p className="text-xs text-gray-500">
+                        Haz clic en cualquier proyecto para reproducir su demo y calificarlo sobre 100 puntos.
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2.5 shrink-0">
-                    <span className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
                       {approvedProjects.length} Aprobados
                     </span>
-                    <span className="px-3 py-1.5 rounded-lg bg-gray-100 border border-gray-200 text-gray-700 text-xs font-bold">
-                      {withVideoCount} con Video
+                    <span className="px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+                      {evaluatedCount} Evaluados
                     </span>
                   </div>
                 </div>
@@ -2889,122 +2891,120 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                     <p className="text-xs text-gray-500">Aprueba demos desde "Agenda de Demos" para que aparezcan aquí para el jurado.</p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {approvedProjects.map(p => {
                       const companyObj = PARTICIPATING_COMPANIES.find(c => c.id === p.companyId) || PARTICIPATING_COMPANIES[0];
-                      const embedUrl = getYouTubeEmbedUrl(p.youtubeUrl || '');
+                      const thumbUrl = getYouTubeThumbnailUrl(p.youtubeUrl || '');
                       const leader = p.members?.[0];
+                      const leaderName = leader?.name || p.userId?.split('@')[0] || 'Equipo';
+                      const initials = leaderName
+                        .split(/\s+/)
+                        .filter(Boolean)
+                        .slice(0, 2)
+                        .map(w => w[0]?.toUpperCase() || '')
+                        .join('') || 'EQ';
+                      const catName = CATEGORIES.find(c => c.id === p.categoryId)?.name.split(',')[0] || `Cat. ${p.categoryId}`;
+                      const hasScore = typeof p.juryTotal === 'number';
 
                       return (
-                        <div key={p.id} className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden flex flex-col justify-between">
-                          {/* Reproductor de Video */}
-                          <div className="aspect-video bg-gray-900 relative">
-                            {embedUrl ? (
-                              <iframe
-                                src={embedUrl}
-                                title={`Video Demo - ${p.title}`}
-                                className="w-full h-full"
-                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                                allowFullScreen
+                        <div
+                          key={p.id}
+                          onClick={() => openJuryEvaluation(p)}
+                          className="bg-white rounded-2xl border border-gray-200/90 shadow-xs hover:shadow-lg transition-all overflow-hidden flex flex-col justify-between cursor-pointer group"
+                        >
+                          {/* Miniatura de Video estilo galería moderna */}
+                          <div className="aspect-video bg-gradient-to-br from-slate-800 via-gray-900 to-black relative overflow-hidden">
+                            {thumbUrl ? (
+                              <img
+                                src={thumbUrl}
+                                alt={p.title}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90"
                               />
-                            ) : p.youtubeUrl && p.youtubeUrl.trim() ? (
-                              <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-white space-y-3">
-                                <Video className="w-10 h-10 text-red-400" />
-                                <p className="text-xs text-gray-300 max-w-sm">El proyecto tiene un enlace de video externo registrado:</p>
-                                <a
-                                  href={p.youtubeUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#CC2027] hover:bg-[#b01b21] text-white text-xs font-bold transition-colors"
-                                >
-                                  <Play className="w-3.5 h-3.5" />
-                                  <span>Abrir Video</span>
-                                  <ExternalLink className="w-3.5 h-3.5" />
-                                </a>
-                              </div>
                             ) : (
-                              <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-gray-400 space-y-2">
-                                <Video className="w-9 h-9 text-gray-600" />
-                                <span className="text-xs font-semibold text-gray-300">Video pendiente de subir</span>
-                                <span className="text-[11px] text-gray-500">El equipo aún no ha agregado su enlace de YouTube en la ficha.</span>
+                              <div className="w-full h-full flex items-center justify-center opacity-30">
+                                <Video className="w-16 h-16 text-gray-400" />
                               </div>
                             )}
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-black/30" />
+
+                            {/* Badge superior izquierdo: Empresa */}
+                            <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-black/65 backdrop-blur-xs text-white text-[10px] font-bold">
+                              {companyObj.name}
+                            </span>
+
+                            {/* Badge superior derecho: Evaluado o Sin video */}
+                            <span className={`absolute top-3 right-3 px-2 py-1 rounded-md backdrop-blur-xs text-[10px] font-bold ${
+                              hasScore ? 'bg-amber-400 text-gray-950' : 'bg-black/60 text-white'
+                            }`}>
+                              {hasScore ? `★ ${p.juryTotal}/100` : (p.youtubeUrl ? 'Listo para evaluar' : 'Sin video')}
+                            </span>
+
+                            {/* Botón Play central rojo */}
+                            <div className="absolute inset-0 flex items-center justify-center">
+                              <div className="w-12 h-12 rounded-full bg-[#CC2027] group-hover:bg-[#b01b21] group-hover:scale-110 transition-all shadow-lg flex items-center justify-center">
+                                <Play className="w-5 h-5 text-white fill-white ml-0.5" />
+                              </div>
+                            </div>
+
+                            {/* Pie de miniatura */}
+                            <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[11px] font-semibold text-white/95">
+                              <span className="px-2 py-0.5 rounded bg-black/55 backdrop-blur-xs">
+                                {p.members?.length || 1} {(p.members?.length || 1) === 1 ? 'integrante' : 'integrantes'}
+                              </span>
+                              <span className="px-2 py-0.5 rounded bg-black/55 backdrop-blur-xs font-mono">
+                                {p.youtubeUrl ? 'Demo Video' : 'Sin enlace'}
+                              </span>
+                            </div>
                           </div>
 
-                          {/* Información para Evaluación del Jurado */}
+                          {/* Cuerpo de la tarjeta */}
                           <div className="p-5 space-y-3 flex-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2">
-                                <img src={companyObj.logo} alt={companyObj.name} className="h-5 max-w-[90px] object-contain" />
-                                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-gray-100 text-gray-700 border border-gray-200">
-                                  Cat. {p.categoryId}
-                                </span>
+                            <span className="inline-block px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                              {companyObj.name}
+                            </span>
+
+                            <h3 className="text-base font-black text-gray-900 group-hover:text-[#CC2027] transition-colors leading-snug line-clamp-2">
+                              {p.title}
+                            </h3>
+
+                            <p className="text-xs text-gray-500 leading-relaxed line-clamp-2">
+                              {p.scope || p.verifiableMetrics || 'Proyecto aprobado para la gran final del 15 de enero.'}
+                            </p>
+
+                            <div className="flex flex-wrap gap-1.5 pt-1">
+                              <span className="px-2 py-0.5 rounded bg-gray-100 text-gray-600 text-[10px] font-medium">
+                                #{companyObj.name.replace(/\s+/g, '')}
+                              </span>
+                              <span className="px-2 py-0.5 rounded bg-gray-100 text-gray-600 text-[10px] font-medium">
+                                #RetoIAProsur
+                              </span>
+                              <span className="px-2 py-0.5 rounded bg-gray-100 text-gray-600 text-[10px] font-medium">
+                                #{catName.replace(/\s+/g, '')}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Footer de tarjeta: Avatar de equipo y Calificación */}
+                          <div className="px-5 py-3.5 border-t border-gray-100 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="w-7 h-7 rounded-full bg-teal-600 text-white text-[10px] font-black flex items-center justify-center shrink-0">
+                                {initials}
                               </div>
-                              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                ✓ Aprobado 15 Ene
+                              <span className="text-xs font-medium text-gray-600 truncate">
+                                Equipo: <strong className="text-gray-900">{leaderName}</strong>
                               </span>
                             </div>
 
-                            <div>
-                              <h3 className="text-base font-black text-gray-900 leading-snug">{p.title}</h3>
-                              {leader && (
-                                <p className="text-[11px] text-gray-500 mt-0.5">
-                                  Líder: <strong className="text-gray-700">{leader.name}</strong> ({p.userId})
-                                </p>
-                              )}
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className={`text-xs font-black flex items-center gap-1 ${
+                                hasScore ? 'text-amber-500' : 'text-gray-400'
+                              }`}>
+                                ★ {hasScore ? p.juryTotal : '—'}
+                              </span>
+                              <span className="px-2.5 py-1 rounded-lg bg-gray-900 group-hover:bg-[#CC2027] text-white text-[11px] font-bold transition-colors">
+                                {hasScore ? 'Editar nota' : 'Evaluar'}
+                              </span>
                             </div>
-
-                            {p.scope && (
-                              <p className="text-xs text-gray-600 leading-relaxed line-clamp-3">
-                                {p.scope}
-                              </p>
-                            )}
-
-                            {p.verifiableMetrics && p.verifiableMetrics.trim().length > 0 && (
-                              <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/80 text-xs">
-                                <span className="text-[10px] font-bold uppercase text-emerald-800 flex items-center gap-1 mb-1">
-                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Métricas Comprobables
-                                </span>
-                                <p className="text-emerald-950 text-xs leading-relaxed line-clamp-3">
-                                  {p.verifiableMetrics}
-                                </p>
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="px-5 py-3.5 bg-gray-50 border-t border-gray-100 flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              {p.githubUrl && (
-                                <a
-                                  href={p.githubUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-gray-100 border border-gray-200 text-xs font-semibold text-gray-700 transition-colors"
-                                >
-                                  <GithubIcon className="w-3.5 h-3.5" />
-                                  <span>GitHub</span>
-                                </a>
-                              )}
-                              {p.youtubeUrl && (
-                                <a
-                                  href={p.youtubeUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-red-50 border border-gray-200 text-xs font-semibold text-red-600 transition-colors"
-                                >
-                                  <Play className="w-3.5 h-3.5" />
-                                  <span>YouTube</span>
-                                </a>
-                              )}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => openProjectSheet(p)}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gray-900 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>Ver ficha completa</span>
-                            </button>
                           </div>
                         </div>
                       );
@@ -4744,6 +4744,217 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
 
         </div>
       )}
+
+      {/* Modal de Evaluación del Jurado (Video + Scorecard 100 Puntos) */}
+      {evaluatingProject && (() => {
+        const companyObj = PARTICIPATING_COMPANIES.find(c => c.id === evaluatingProject.companyId) || PARTICIPATING_COMPANIES[0];
+        const embedUrl = getYouTubeEmbedUrl(evaluatingProject.youtubeUrl || '');
+        const totalScore =
+          juryScoresDraft.economic +
+          juryScoresDraft.efficiency +
+          juryScoresDraft.functionality +
+          juryScoresDraft.scalability +
+          juryScoresDraft.connectivity;
+
+        const criteria = [
+          { key: 'economic' as const, label: 'Impacto Económico', max: 25, desc: 'Ahorro financiero o ingresos generados comprobables.' },
+          { key: 'efficiency' as const, label: 'Eficiencia y Tiempos', max: 25, desc: 'Reducción de horas-persona o errores operativos.' },
+          { key: 'functionality' as const, label: 'Funcionalidad en Operación', max: 20, desc: 'Solución operando en entorno real con usuarios.' },
+          { key: 'scalability' as const, label: 'Escalabilidad Institucional', max: 20, desc: 'Replicabilidad en otras áreas o empresas del Grupo.' },
+          { key: 'connectivity' as const, label: 'Conectividad e Integración', max: 10, desc: 'Integración limpia con fuentes de datos y sistemas.' },
+        ];
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setEvaluatingProject(null)}>
+            <div className="bg-white rounded-3xl max-w-5xl w-full max-h-[92vh] overflow-y-auto shadow-2xl relative" onClick={e => e.stopPropagation()}>
+              {/* Header */}
+              <div className="sticky top-0 z-10 bg-white/95 backdrop-blur-xs px-6 py-4 border-b border-gray-200 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <img src={companyObj.logo} alt={companyObj.name} className="h-6 max-w-[90px] object-contain shrink-0" />
+                  <div className="min-w-0">
+                    <h3 className="text-base sm:text-lg font-black text-gray-900 truncate">{evaluatingProject.title}</h3>
+                    <p className="text-[11px] text-gray-500">Evaluación Oficial del Jurado · Cat. {evaluatingProject.categoryId}</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setEvaluatingProject(null)}
+                  className="p-2 rounded-full text-gray-400 hover:text-gray-900 hover:bg-gray-100 transition-colors cursor-pointer shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {/* Columna Izquierda: Video + Evidencia */}
+                <div className="lg:col-span-7 space-y-4">
+                  <div className="aspect-video bg-gray-900 rounded-2xl overflow-hidden shadow-sm">
+                    {embedUrl ? (
+                      <iframe
+                        src={embedUrl}
+                        title={evaluatingProject.title}
+                        className="w-full h-full"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                      />
+                    ) : evaluatingProject.youtubeUrl ? (
+                      <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-white space-y-3">
+                        <Video className="w-10 h-10 text-red-400" />
+                        <a
+                          href={evaluatingProject.youtubeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#CC2027] hover:bg-[#b01b21] text-white text-xs font-bold"
+                        >
+                          <Play className="w-4 h-4" />
+                          <span>Abrir Video Externo</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center text-gray-400 space-y-2">
+                        <Video className="w-10 h-10 text-gray-600" />
+                        <span className="text-xs font-semibold">Sin video registrado</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {evaluatingProject.verifiableMetrics && (
+                    <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Métricas Comprobables (Antes vs. Después)
+                      </span>
+                      <p className="text-xs text-emerald-950 leading-relaxed">{evaluatingProject.verifiableMetrics}</p>
+                    </div>
+                  )}
+
+                  {evaluatingProject.scope && (
+                    <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 space-y-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-gray-600">Alcance del Proyecto</span>
+                      <p className="text-xs text-gray-700 leading-relaxed">{evaluatingProject.scope}</p>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = evaluatingProject;
+                        setEvaluatingProject(null);
+                        openProjectSheet(target);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gray-900 hover:bg-black text-white text-xs font-bold cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Ver ficha completa</span>
+                    </button>
+                    {evaluatingProject.githubUrl && (
+                      <a
+                        href={evaluatingProject.githubUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-gray-50 border border-gray-200 text-xs font-bold text-gray-700"
+                      >
+                        <GithubIcon className="w-3.5 h-3.5" />
+                        <span>Repositorio GitHub</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                {/* Columna Derecha: Scorecard 100 Puntos */}
+                <div className="lg:col-span-5 bg-gray-50 rounded-2xl border border-gray-200 p-5 flex flex-col justify-between space-y-4">
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between pb-3 border-b border-gray-200">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 block">Calificación Total</span>
+                        <span className="text-2xl font-black text-gray-900">{totalScore} <span className="text-sm font-semibold text-gray-400">/ 100 pts</span></span>
+                      </div>
+                      <span className={`px-3 py-1 rounded-full text-xs font-black ${
+                        totalScore >= 85 ? 'bg-emerald-100 text-emerald-800' :
+                        totalScore >= 70 ? 'bg-blue-100 text-blue-800' :
+                        'bg-amber-100 text-amber-800'
+                      }`}>
+                        {totalScore >= 85 ? 'Sobresaliente' : totalScore >= 70 ? 'Competitivo' : 'En revisión'}
+                      </span>
+                    </div>
+
+                    <div className="space-y-3">
+                      {criteria.map(c => (
+                        <div key={c.key} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-bold text-gray-800">{c.label}</span>
+                            <span className="font-mono font-black text-[#CC2027]">
+                              {juryScoresDraft[c.key]} / {c.max}
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={c.max}
+                            value={juryScoresDraft[c.key]}
+                            onChange={(e) => setJuryScoresDraft({ ...juryScoresDraft, [c.key]: parseInt(e.target.value, 10) || 0 })}
+                            className="w-full accent-[#CC2027] cursor-pointer"
+                          />
+                          <p className="text-[10px] text-gray-500">{c.desc}</p>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-700 mb-1.5">
+                        Comentarios del Jurado
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={juryCommentDraft}
+                        onChange={(e) => setJuryCommentDraft(e.target.value)}
+                        placeholder="Observaciones, fortalezas o recomendaciones para el equipo..."
+                        className="w-full p-2.5 rounded-xl border border-gray-200 bg-white text-xs focus:outline-none focus:border-[#CC2027]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-gray-200 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEvaluatingProject(null)}
+                      className="px-4 py-2 rounded-xl text-xs font-bold text-gray-500 hover:text-gray-800 cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSavingJury}
+                      onClick={async () => {
+                        setIsSavingJury(true);
+                        try {
+                          await handleQuickSaveDemo(
+                            evaluatingProject,
+                            {
+                              juryScores: juryScoresDraft,
+                              juryTotal: totalScore,
+                              juryComment: juryCommentDraft.trim(),
+                              juryEvaluatedBy: currentUser?.name || currentUser?.email || 'Jurado',
+                              juryEvaluatedAt: new Date().toISOString()
+                            },
+                            `¡Evaluación guardada! Calificación: ${totalScore}/100 pts.`
+                          );
+                          setEvaluatingProject(null);
+                        } finally {
+                          setIsSavingJury(false);
+                        }
+                      }}
+                      className="px-5 py-2.5 rounded-xl bg-[#CC2027] hover:bg-[#b01b21] disabled:opacity-50 text-white text-xs font-bold uppercase tracking-wider shadow-sm cursor-pointer"
+                    >
+                      {isSavingJury ? 'Guardando...' : 'Guardar Evaluación'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Modal de Edición de Proyecto / Usuario para Administrador */}
       {editingProject && (
