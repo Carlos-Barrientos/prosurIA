@@ -160,7 +160,7 @@ export interface RegisteredUser {
   id: string;
   email: string;
   name: string;
-  role: 'participant' | 'admin';
+  role: 'participant' | 'admin' | 'guest';
   companyId: string;
   password?: string;
   targetCompanies?: string[];
@@ -348,26 +348,18 @@ interface ProjectPortalProps {
 
 export default function ProjectPortal({ onBack, initialCategory }: ProjectPortalProps) {
   const [currentUser, setCurrentUser] = useState<{ email: string; name: string; role: 'participant' | 'admin' | 'guest'; companyId: string } | null>(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('invitado') === '1' || params.get('guest') === '1') {
-        const guestUser = {
-          email: 'invitado@prosur.com.mx',
-          name: 'Invitado',
-          role: 'guest' as const,
-          companyId: 'prosur'
-        };
-        localStorage.setItem('prosur_portal_user', JSON.stringify(guestUser));
-        return guestUser;
-      }
-    }
     const saved = localStorage.getItem('prosur_portal_user');
     if (saved) {
       try {
         const u = JSON.parse(saved);
         if (u) {
           if (u.role === 'guest') {
-            return { email: 'invitado@prosur.com.mx', name: 'Invitado', role: 'guest', companyId: 'prosur' };
+            return {
+              email: u.email || 'invitado@prosur.com.mx',
+              name: u.name || 'Invitado',
+              role: 'guest',
+              companyId: u.companyId || 'prosur'
+            };
           }
           const email = (u.email || '').toLowerCase().trim();
           const isCarlos = (email.includes('carlos') || email.includes('gerencia.mejoracontinua')) && email.endsWith('@prosur.com.mx');
@@ -471,7 +463,11 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
   const [juryScoresDraft, setJuryScoresDraft] = useState({ economic: 20, efficiency: 20, functionality: 16, scalability: 16, connectivity: 8 });
   const [juryCommentDraft, setJuryCommentDraft] = useState<string>('');
   const [isSavingJury, setIsSavingJury] = useState<boolean>(false);
-  const [copiedGuestLink, setCopiedGuestLink] = useState<boolean>(false);
+  const [showNewGuestForm, setShowNewGuestForm] = useState<boolean>(false);
+  const [newGuestName, setNewGuestName] = useState<string>('');
+  const [newGuestEmail, setNewGuestEmail] = useState<string>('');
+  const [newGuestPassword, setNewGuestPassword] = useState<string>('');
+  const [isCreatingGuest, setIsCreatingGuest] = useState<boolean>(false);
   
   // Control de cambios no guardados en el proyecto
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
@@ -1191,7 +1187,11 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
         }).then(() => {}).catch(err => console.log('Error updating password in Supabase:', err));
       }
 
-      const userRole = (existingUser?.role === 'admin' || isCarlos || isDario || isJuvencio) ? ('admin' as const) : ('participant' as const);
+      const userRole = (existingUser?.role === 'admin' || isCarlos || isDario || isJuvencio)
+        ? ('admin' as const)
+        : existingUser?.role === 'guest'
+          ? ('guest' as const)
+          : ('participant' as const);
       const participantUser = {
         email: existingUser ? existingUser.email : email,
         name: existingUser ? existingUser.name : (existingProj?.members[0]?.name || email.split('@')[0]),
@@ -1200,6 +1200,10 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
       };
       setCurrentUser(participantUser);
       localStorage.setItem('prosur_portal_user', JSON.stringify(participantUser));
+
+      if (userRole === 'guest') {
+        return;
+      }
 
       // Cargar proyecto existente (activo guardado o primero del usuario)
       const userProjects = allProjects.filter(p => p.userId?.toLowerCase().trim() === normalizedEmail);
@@ -1580,15 +1584,64 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
     }
   };
 
-  const handleGuestLogin = () => {
-    const guestUser = {
-      email: 'invitado@prosur.com.mx',
-      name: 'Invitado',
-      role: 'guest' as const,
-      companyId: 'prosur'
-    };
-    setCurrentUser(guestUser);
-    localStorage.setItem('prosur_portal_user', JSON.stringify(guestUser));
+  const handleCreateGuestUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const email = newGuestEmail.trim().toLowerCase();
+    const name = newGuestName.trim();
+    const password = newGuestPassword.trim();
+    if (!name || !email || password.length < 4) {
+      alert('Completa nombre, correo y una contraseña de al menos 4 caracteres.');
+      return;
+    }
+    setIsCreatingGuest(true);
+    try {
+      const guestRecord: RegisteredUser = {
+        id: 'guest-' + Date.now(),
+        email,
+        name,
+        role: 'guest',
+        companyId: 'prosur',
+        password,
+        registeredAt: new Date().toISOString()
+      };
+
+      const { error } = await supabase.from('registered_users').upsert({
+        id: guestRecord.id,
+        email: guestRecord.email,
+        name: guestRecord.name,
+        role: 'guest',
+        company_id: 'prosur',
+        category_id: 'A',
+        target_companies: [`__pw__:${password}`],
+        registered_at: guestRecord.registeredAt
+      });
+
+      if (error) {
+        alert('Error al guardar invitado en Supabase: ' + error.message);
+        return;
+      }
+
+      setAllUsers(prev => {
+        const idx = prev.findIndex(u => u.email.toLowerCase().trim() === email);
+        const updated = idx >= 0 ? prev.map(u => u.email.toLowerCase().trim() === email ? guestRecord : u) : [guestRecord, ...prev];
+        localStorage.setItem('prosur_all_users_db', JSON.stringify(updated));
+        return updated;
+      });
+
+      fetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(guestRecord)
+      }).catch(() => {});
+
+      setNewGuestName('');
+      setNewGuestEmail('');
+      setNewGuestPassword('');
+      setShowNewGuestForm(false);
+      alert(`¡Invitado "${name}" creado!\n\nCorreo: ${email}\nContraseña: ${password}`);
+    } finally {
+      setIsCreatingGuest(false);
+    }
   };
 
   const handleLogout = () => {
@@ -2543,19 +2596,6 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                   >
                     {authMode === 'login' ? 'Entrar al Portal' : 'Registrar Proyecto'}
                   </button>
-
-                  {authMode === 'login' && (
-                    <div className="pt-4 mt-2 border-t border-gray-100">
-                      <button
-                        type="button"
-                        onClick={handleGuestLogin}
-                        className="w-full py-2.5 px-4 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-700 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                      >
-                        <Play className="w-3.5 h-3.5 text-[#CC2027]" />
-                        <span>Acceso de Invitados — Ver Videos Finalistas</span>
-                      </button>
-                    </div>
-                  )}
                 </form>
                 )}
               </div>
@@ -2921,16 +2961,14 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                     <button
                       type="button"
                       onClick={() => {
-                        const url = `${window.location.origin}/?invitado=1`;
-                        navigator.clipboard.writeText(url);
-                        setCopiedGuestLink(true);
-                        setTimeout(() => setCopiedGuestLink(false), 2500);
+                        setAdminActiveTab('users');
+                        setShowNewGuestForm(true);
                       }}
                       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gray-900 hover:bg-black text-white text-[11px] font-bold transition-colors cursor-pointer"
-                      title="Copiar enlace directo para que invitados vean solo los videos"
+                      title="Crear usuario y contraseña para un invitado"
                     >
-                      {copiedGuestLink ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                      <span>{copiedGuestLink ? 'Enlace copiado' : 'Enlace de invitados'}</span>
+                      <UserPlus className="w-3 h-3" />
+                      <span>Crear Invitado</span>
                     </button>
                   </div>
                 </div>
@@ -3545,6 +3583,61 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
           ) : (
             /* VISTA 2: USUARIOS REGISTRADOS */
             <div className="space-y-4">
+              {/* Barra para crear usuario Invitado (solo videos) */}
+              <div className="bg-white px-4 py-3 rounded-xl border border-gray-200 shadow-2xs space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs">
+                    <UserPlus className="w-4 h-4 text-purple-600" />
+                    <span className="font-bold text-gray-900">Accesos de Invitado</span>
+                    <span className="text-gray-500 hidden sm:inline">· Solo ven videos de proyectos aprobados (sin calificaciones)</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowNewGuestForm(!showNewGuestForm)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    {showNewGuestForm ? <X className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                    <span>{showNewGuestForm ? 'Cerrar' : 'Nuevo Invitado'}</span>
+                  </button>
+                </div>
+
+                {showNewGuestForm && (
+                  <form onSubmit={handleCreateGuestUser} className="pt-3 border-t border-gray-100 grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                    <input
+                      type="text"
+                      required
+                      value={newGuestName}
+                      onChange={(e) => setNewGuestName(e.target.value)}
+                      placeholder="Nombre (ej: Director Invitado)"
+                      className="px-3 py-2 rounded-lg border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027]"
+                    />
+                    <input
+                      type="email"
+                      required
+                      value={newGuestEmail}
+                      onChange={(e) => setNewGuestEmail(e.target.value)}
+                      placeholder="Correo de acceso"
+                      className="px-3 py-2 rounded-lg border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027]"
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={newGuestPassword}
+                      onChange={(e) => setNewGuestPassword(e.target.value)}
+                      placeholder="Contraseña (mín. 4 caracteres)"
+                      className="px-3 py-2 rounded-lg border border-gray-200 text-xs font-mono focus:outline-none focus:border-[#CC2027]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isCreatingGuest}
+                      className="px-4 py-2 rounded-lg bg-[#CC2027] hover:bg-[#b01b21] disabled:opacity-50 text-white text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      {isCreatingGuest ? 'Creando...' : 'Guardar Invitado'}
+                    </button>
+                  </form>
+                )}
+              </div>
+
               {filteredUsers.length === 0 ? (
                 <div className="py-16 text-center bg-white rounded-xl border border-gray-200 p-8">
                   <Users className="w-10 h-10 text-gray-300 mx-auto mb-2.5" />
@@ -3598,9 +3691,11 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                                     <span className={`inline-block mt-0.5 text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${
                                       u.role === 'admin' 
                                         ? 'bg-red-50 text-[#CC2027] border border-red-200' 
-                                        : 'bg-gray-100 text-gray-600'
+                                        : u.role === 'guest'
+                                          ? 'bg-purple-50 text-purple-700 border border-purple-200'
+                                          : 'bg-gray-100 text-gray-600'
                                     }`}>
-                                      {u.role === 'admin' ? 'Administrador' : 'Participante'}
+                                      {u.role === 'admin' ? 'Administrador' : u.role === 'guest' ? 'Invitado' : 'Participante'}
                                     </span>
                                   </div>
                                 </div>
