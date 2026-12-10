@@ -347,12 +347,28 @@ interface ProjectPortalProps {
 }
 
 export default function ProjectPortal({ onBack, initialCategory }: ProjectPortalProps) {
-  const [currentUser, setCurrentUser] = useState<{ email: string; name: string; role: 'participant' | 'admin'; companyId: string } | null>(() => {
+  const [currentUser, setCurrentUser] = useState<{ email: string; name: string; role: 'participant' | 'admin' | 'guest'; companyId: string } | null>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('invitado') === '1' || params.get('guest') === '1') {
+        const guestUser = {
+          email: 'invitado@prosur.com.mx',
+          name: 'Invitado',
+          role: 'guest' as const,
+          companyId: 'prosur'
+        };
+        localStorage.setItem('prosur_portal_user', JSON.stringify(guestUser));
+        return guestUser;
+      }
+    }
     const saved = localStorage.getItem('prosur_portal_user');
     if (saved) {
       try {
         const u = JSON.parse(saved);
         if (u) {
+          if (u.role === 'guest') {
+            return { email: 'invitado@prosur.com.mx', name: 'Invitado', role: 'guest', companyId: 'prosur' };
+          }
           const email = (u.email || '').toLowerCase().trim();
           const isCarlos = (email.includes('carlos') || email.includes('gerencia.mejoracontinua')) && email.endsWith('@prosur.com.mx');
           const isDario = email.includes('dario') && email.endsWith('@prosur.com.mx');
@@ -455,6 +471,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
   const [juryScoresDraft, setJuryScoresDraft] = useState({ economic: 20, efficiency: 20, functionality: 16, scalability: 16, connectivity: 8 });
   const [juryCommentDraft, setJuryCommentDraft] = useState<string>('');
   const [isSavingJury, setIsSavingJury] = useState<boolean>(false);
+  const [copiedGuestLink, setCopiedGuestLink] = useState<boolean>(false);
   
   // Control de cambios no guardados en el proyecto
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
@@ -1563,10 +1580,24 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
     }
   };
 
+  const handleGuestLogin = () => {
+    const guestUser = {
+      email: 'invitado@prosur.com.mx',
+      name: 'Invitado',
+      role: 'guest' as const,
+      companyId: 'prosur'
+    };
+    setCurrentUser(guestUser);
+    localStorage.setItem('prosur_portal_user', JSON.stringify(guestUser));
+  };
+
   const handleLogout = () => {
     setCurrentUser(null);
     localStorage.removeItem('prosur_portal_user');
     localStorage.removeItem('prosur_current_project');
+    if (typeof window !== 'undefined' && window.location.search.includes('invitado')) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
     setProject(createEmptyProject('local-user', initialCategory || 'A', 'prosur'));
     setHasUnsavedChanges(false);
     setAuthEmail('');
@@ -2105,7 +2136,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                     {(currentUser?.name || currentUser?.email || 'Usuario').replace(/\s*\(.*?\)/g, '').trim()}
                   </div>
                   <div className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
-                    {currentUser.role === 'admin' ? 'Administrador' : 'Participante'}
+                    {currentUser.role === 'admin' ? 'Administrador' : currentUser.role === 'guest' ? 'Invitado' : 'Participante'}
                   </div>
                 </div>
                 <button 
@@ -2510,6 +2541,19 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                   >
                     {authMode === 'login' ? 'Entrar al Portal' : 'Registrar Proyecto'}
                   </button>
+
+                  {authMode === 'login' && (
+                    <div className="pt-4 mt-2 border-t border-gray-100">
+                      <button
+                        type="button"
+                        onClick={handleGuestLogin}
+                        className="w-full py-2.5 px-4 rounded-xl bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-700 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      >
+                        <Play className="w-3.5 h-3.5 text-[#CC2027]" />
+                        <span>Acceso de Invitados — Ver Videos Finalistas</span>
+                      </button>
+                    </div>
+                  )}
                 </form>
                 )}
               </div>
@@ -2874,13 +2918,27 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0 flex-wrap">
                     <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
                       {approvedProjects.length} Aprobados
                     </span>
                     <span className="px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
                       {evaluatedCount} Evaluados
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const url = `${window.location.origin}/?invitado=1`;
+                        navigator.clipboard.writeText(url);
+                        setCopiedGuestLink(true);
+                        setTimeout(() => setCopiedGuestLink(false), 2500);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gray-900 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer"
+                      title="Copiar enlace directo para que invitados vean solo los videos"
+                    >
+                      {copiedGuestLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedGuestLink ? 'Enlace copiado' : 'Enlace de invitados'}</span>
+                    </button>
                   </div>
                 </div>
 
@@ -3701,7 +3759,157 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
           )}
 
         </div>
-      ) : (
+      ) : currentUser.role === 'guest' ? (() => {
+        const guestApproved = filteredProjects.filter(p => p.demoStatus === 'approved');
+        return (
+          <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-10 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-gray-200">
+              <div>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-50 text-[#CC2027] border border-red-200 text-[10px] font-bold uppercase tracking-wider mb-2">
+                  <Play className="w-3 h-3" />
+                  Modo Invitado
+                </div>
+                <h1 className="text-2xl font-black uppercase tracking-tight text-gray-900">
+                  Videos de Proyectos Finalistas
+                </h1>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Explora y reproduce las demostraciones de los proyectos aprobados en el Reto IA Grupo Prosur.
+                </p>
+              </div>
+              <div className="relative w-full sm:w-72">
+                <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={adminSearch}
+                  onChange={(e) => setAdminSearch(e.target.value)}
+                  placeholder="Buscar proyecto..."
+                  className="w-full pl-9 pr-7 py-2 bg-white border border-gray-200 rounded-xl text-xs text-gray-800 placeholder-gray-400 focus:outline-hidden focus:border-gray-400"
+                />
+              </div>
+            </div>
+
+            {/* Filtros limpios para Invitados */}
+            <div className="bg-white px-5 py-4 rounded-2xl border border-gray-200 shadow-2xs space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    onClick={() => setAdminCompanyFilter('all')}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                      adminCompanyFilter === 'all' ? 'bg-[#CC2027] text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+                    }`}
+                  >
+                    Todas ({allProjects.filter(p => p.demoStatus === 'approved').length})
+                  </button>
+                  {PARTICIPATING_COMPANIES.filter(c => allProjects.some(p => p.demoStatus === 'approved' && p.companyId === c.id)).map(c => {
+                    const count = allProjects.filter(p => p.demoStatus === 'approved' && p.companyId === c.id).length;
+                    const isSelected = adminCompanyFilter === c.id;
+                    return (
+                      <button
+                        key={c.id}
+                        onClick={() => setAdminCompanyFilter(c.id)}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                          isSelected ? 'bg-[#CC2027] text-white' : 'bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200'
+                        }`}
+                      >
+                        <img src={c.logo} alt={c.name} className="h-3.5 max-w-[32px] object-contain" />
+                        <span>{c.name}</span>
+                        <span className={`text-[10px] font-mono ${isSelected ? 'text-white/90' : 'text-gray-400'}`}>({count})</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <span className="text-xs font-medium text-gray-500">
+                  Mostrando <strong className="text-gray-900">{guestApproved.length}</strong> proyectos
+                </span>
+              </div>
+            </div>
+
+            {guestApproved.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center space-y-2">
+                <Video className="w-10 h-10 text-gray-300 mx-auto" />
+                <h3 className="text-sm font-bold text-gray-700">No hay videos disponibles con este filtro</h3>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {guestApproved.map(p => {
+                  const companyObj = PARTICIPATING_COMPANIES.find(c => c.id === p.companyId) || PARTICIPATING_COMPANIES[0];
+                  const thumbUrl = getYouTubeThumbnailUrl(p.youtubeUrl || '');
+                  const leader = p.members?.[0];
+                  const leaderName = leader?.name || 'Equipo';
+                  const initials = leaderName.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('') || 'EQ';
+                  const catName = CATEGORIES.find(c => c.id === p.categoryId)?.name.split(',')[0] || `Cat. ${p.categoryId}`;
+
+                  return (
+                    <div
+                      key={p.id}
+                      onClick={() => openJuryEvaluation(p)}
+                      className="bg-white rounded-2xl border border-gray-200/90 shadow-xs hover:shadow-lg transition-all overflow-hidden flex flex-col justify-between cursor-pointer group"
+                    >
+                      <div className="aspect-video bg-gradient-to-br from-slate-800 via-gray-900 to-black relative overflow-hidden">
+                        {thumbUrl ? (
+                          <img src={thumbUrl} alt={p.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center opacity-30">
+                            <Video className="w-16 h-16 text-gray-400" />
+                          </div>
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-black/30" />
+                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-black/65 text-white text-[10px] font-bold">
+                          {companyObj.name}
+                        </span>
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <div className="w-12 h-12 rounded-full bg-[#CC2027] group-hover:scale-110 transition-all shadow-lg flex items-center justify-center">
+                            <Play className="w-5 h-5 text-white fill-white ml-0.5" />
+                          </div>
+                        </div>
+                        <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[11px] font-semibold text-white/95">
+                          <span className="px-2 py-0.5 rounded bg-black/55">
+                            {p.members?.length || 1} {(p.members?.length || 1) === 1 ? 'integrante' : 'integrantes'}
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-black/55 font-mono">
+                            {p.youtubeUrl ? 'Ver Demo' : 'Sin video'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="p-5 space-y-3 flex-1">
+                        <span className="inline-block px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                          {companyObj.name}
+                        </span>
+                        <h3 className="text-base font-black text-gray-900 group-hover:text-[#CC2027] transition-colors leading-snug line-clamp-2">
+                          {p.title}
+                        </h3>
+                        <p className="text-xs text-gray-500 leading-relaxed line-clamp-2">
+                          {p.scope || p.verifiableMetrics || 'Proyecto finalista aprobado.'}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          <span className="px-2 py-0.5 rounded bg-gray-100 text-gray-600 text-[10px] font-medium">#{companyObj.name.replace(/\s+/g, '')}</span>
+                          <span className="px-2 py-0.5 rounded bg-gray-100 text-gray-600 text-[10px] font-medium">#RetoIAProsur</span>
+                          <span className="px-2 py-0.5 rounded bg-gray-100 text-gray-600 text-[10px] font-medium">#{catName.replace(/\s+/g, '')}</span>
+                        </div>
+                      </div>
+
+                      <div className="px-5 py-3.5 border-t border-gray-100 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-7 h-7 rounded-full bg-teal-600 text-white text-[10px] font-black flex items-center justify-center shrink-0">
+                            {initials}
+                          </div>
+                          <span className="text-xs font-medium text-gray-600 truncate">
+                            Equipo: <strong className="text-gray-900">{leaderName}</strong>
+                          </span>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-lg bg-gray-900 group-hover:bg-[#CC2027] text-white text-[11px] font-bold transition-colors shrink-0">
+                          Ver video
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })() : (
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-10 space-y-8">
           
           {/* Alerta 1 Hora Antes para el Participante */}
@@ -4835,18 +5043,20 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                   )}
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const target = evaluatingProject;
-                        setEvaluatingProject(null);
-                        openProjectSheet(target);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gray-900 hover:bg-black text-white text-xs font-bold cursor-pointer"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      <span>Ver ficha completa</span>
-                    </button>
+                    {currentUser?.role === 'admin' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const target = evaluatingProject;
+                          setEvaluatingProject(null);
+                          openProjectSheet(target);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gray-900 hover:bg-black text-white text-xs font-bold cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Ver ficha completa</span>
+                      </button>
+                    )}
                     {evaluatingProject.githubUrl && (
                       <a
                         href={evaluatingProject.githubUrl}
@@ -4861,7 +5071,8 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                   </div>
                 </div>
 
-                {/* Columna Derecha: Scorecard 100 Puntos */}
+                {/* Columna Derecha: Scorecard 100 Puntos (Solo Admin) o Resumen para Invitados */}
+                {currentUser?.role === 'admin' ? (
                 <div className="lg:col-span-5 bg-gray-50 rounded-2xl border border-gray-200 p-5 flex flex-col justify-between space-y-4">
                   <div className="space-y-4">
                     <div className="flex items-center justify-between pb-3 border-b border-gray-200">
@@ -4950,6 +5161,42 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                     </button>
                   </div>
                 </div>
+                ) : (
+                  <div className="lg:col-span-5 bg-gray-50 rounded-2xl border border-gray-200 p-5 flex flex-col justify-between space-y-4">
+                    <div className="space-y-4">
+                      <div className="pb-3 border-b border-gray-200">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">Finalista Oficial</span>
+                        <h4 className="text-base font-black text-gray-900 mt-0.5">{companyObj.name}</h4>
+                        <p className="text-xs text-gray-500 mt-0.5">Categoría {evaluatingProject.categoryId}</p>
+                      </div>
+                      {evaluatingProject.members && evaluatingProject.members.length > 0 && (
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 block mb-2">Equipo Participante</span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {evaluatingProject.members.map(m => (
+                              <span key={m.id} className="px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-xs font-semibold text-gray-700">
+                                {m.name}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {typeof evaluatingProject.juryTotal === 'number' && (
+                        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 block">Calificación del Jurado</span>
+                          <span className="text-xl font-black text-amber-900">{evaluatingProject.juryTotal} / 100 pts</span>
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEvaluatingProject(null)}
+                      className="w-full py-2.5 rounded-xl bg-gray-900 hover:bg-black text-white text-xs font-bold cursor-pointer"
+                    >
+                      Cerrar
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>

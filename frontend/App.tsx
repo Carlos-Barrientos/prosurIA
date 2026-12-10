@@ -575,6 +575,12 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
 // --- COMPONENTE PRINCIPAL (LANDING) ---
 export default function App() {
   const [currentView, setCurrentView] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('invitado') === '1' || params.get('guest') === '1') {
+        return 'portal';
+      }
+    }
     return localStorage.getItem('prosur_current_view') || 'landing';
   });
   const [portalCategory, setPortalCategory] = useState<string | null>(null);
