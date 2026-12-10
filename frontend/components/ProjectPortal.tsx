@@ -20,6 +20,7 @@ import {
   Search, 
   Filter, 
   Eye, 
+  EyeOff,
   Sparkles, 
   Lock, 
   Mail, 
@@ -360,9 +361,16 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
     return null;
   });
 
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'recover'>('login');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
+  const [showAuthPassword, setShowAuthPassword] = useState<boolean>(false);
+  const [recoverStep, setRecoverStep] = useState<'request' | 'verify' | 'done'>('request');
+  const [recoverCode, setRecoverCode] = useState<string>('');
+  const [recoverCodeInput, setRecoverCodeInput] = useState<string>('');
+  const [recoverNewPassword, setRecoverNewPassword] = useState<string>('');
+  const [recoverStatusMsg, setRecoverStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [isRecovering, setIsRecovering] = useState<boolean>(false);
   const [authName, setAuthName] = useState('');
   const [authCompany, setAuthCompany] = useState('prosur');
   const [authTargetCompanies, setAuthTargetCompanies] = useState<string[]>([]);
@@ -411,7 +419,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
       return [];
     }
   });
-  const [adminActiveTab, setAdminActiveTab] = useState<'projects' | 'users' | 'demos'>('projects');
+  const [adminActiveTab, setAdminActiveTab] = useState<'projects' | 'users' | 'demos' | 'jury'>('projects');
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(() => {
     return typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted';
@@ -1170,6 +1178,161 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
       }
       setHasUnsavedChanges(false);
       return;
+    }
+  };
+
+  const handleRequestPasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const email = authEmail.trim().toLowerCase();
+    if (!email) return;
+
+    setRecoverStatusMsg(null);
+    const isAdminEmail =
+      (email.endsWith('@prosur.com.mx') && (email.includes('carlos') || email.includes('gerencia.mejoracontinua') || email.includes('dario'))) ||
+      email === 'juvencio.trejo@blunk.com.mx';
+    if (isAdminEmail) {
+      setRecoverStatusMsg({
+        type: 'error',
+        text: 'Las cuentas de Administrador se gestionan directamente con la Gerencia de Mejora Continua.'
+      });
+      return;
+    }
+
+    setIsRecovering(true);
+    try {
+      let foundUser = allUsers.find(u => u.email?.toLowerCase().trim() === email);
+      let foundProj = allProjects.find(p => p.userId?.toLowerCase().trim() === email);
+
+      if (!foundUser) {
+        const { data: sbUsers } = await supabase.from('registered_users').select('*').ilike('email', email).limit(1);
+        if (sbUsers && sbUsers.length > 0) {
+          const su = sbUsers[0];
+          const rawTargets: string[] = Array.isArray(su.target_companies) ? su.target_companies : [];
+          foundUser = {
+            id: su.id,
+            email: su.email,
+            name: su.name,
+            role: su.role || 'participant',
+            companyId: su.company_id || 'prosur',
+            categoryId: su.category_id || 'A',
+            targetCompanies: rawTargets.filter(t => typeof t === 'string' && !t.startsWith('__pw__:')),
+            registeredAt: su.registered_at
+          };
+        }
+      }
+
+      if (!foundUser && !foundProj) {
+        setRecoverStatusMsg({
+          type: 'error',
+          text: `No encontramos ninguna cuenta registrada con "${email}". Verifica el correo o regístrate en "Inscribir Proyecto".`
+        });
+        return;
+      }
+
+      const code = Math.floor(100000 + Math.random() * 900000).toString();
+      setRecoverCode(code);
+
+      const res = await fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: email,
+          subject: 'Código de Recuperación de Contraseña — Reto IA Grupo Prosur',
+          text: `Hola ${foundUser?.name || ''},\n\nTu código de verificación para restablecer tu contraseña en el Portal Reto IA es: ${code}\n\nIngresa este código en la pantalla de recuperación junto con tu nueva contraseña.\n\nGerencia de Mejora Continua — Grupo Prosur`,
+          html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;color:#111827;"><div style="border-top:4px solid #CC2027;padding:24px;border:1px solid #e5e7eb;border-radius:10px;"><p style="margin:0 0 12px;">Hola <strong>${foundUser?.name || ''}</strong>,</p><p style="margin:0 0 16px;">Tu código de verificación para restablecer tu contraseña en el <strong>Portal Reto IA Grupo Prosur</strong> es:</p><div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:16px;text-align:center;font-size:28px;font-weight:bold;letter-spacing:6px;color:#CC2027;margin-bottom:16px;">${code}</div><p style="margin:0;font-size:12px;color:#6b7280;">Si no solicitaste este cambio, puedes ignorar este mensaje.</p></div></div>`
+        })
+      });
+
+      if (!res.ok) {
+        setRecoverStatusMsg({
+          type: 'error',
+          text: 'El servicio de correo automático no está disponible en este momento. Escríbenos por WhatsApp (667 200 5343) o a gerencia.mejoracontinua@prosur.com.mx para restablecerla al instante.'
+        });
+        return;
+      }
+
+      setRecoverStep('verify');
+      setRecoverStatusMsg({
+        type: 'success',
+        text: `Enviamos un código de 6 dígitos a ${email}. Revisa tu bandeja de entrada o spam.`
+      });
+    } catch (err) {
+      setRecoverStatusMsg({
+        type: 'error',
+        text: 'No fue posible conectar con el servidor de correo. Contáctanos al 667 200 5343 para restablecer tu acceso.'
+      });
+    } finally {
+      setIsRecovering(false);
+    }
+  };
+
+  const handleConfirmPasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const email = authEmail.trim().toLowerCase();
+    if (recoverCodeInput.trim() !== recoverCode) {
+      setRecoverStatusMsg({ type: 'error', text: 'El código de verificación no coincide. Revisa tu correo e intenta de nuevo.' });
+      return;
+    }
+    if (!recoverNewPassword || recoverNewPassword.trim().length < 4) {
+      setRecoverStatusMsg({ type: 'error', text: 'La nueva contraseña debe tener al menos 4 caracteres.' });
+      return;
+    }
+
+    setIsRecovering(true);
+    try {
+      const newPw = recoverNewPassword.trim();
+      const existingUser = allUsers.find(u => u.email?.toLowerCase().trim() === email);
+      const existingProj = allProjects.find(p => p.userId?.toLowerCase().trim() === email);
+      const cleanTargets = [...(existingUser?.targetCompanies || existingProj?.targetCompanies || [])].filter(t => !t.startsWith('__pw__:'));
+      const targetsWithPw = [...cleanTargets, `__pw__:${newPw}`];
+
+      await supabase.from('registered_users').upsert({
+        id: existingUser?.id || ('user-' + email.replace(/[^a-zA-Z0-9]/g, '_')),
+        email,
+        name: existingUser?.name || existingProj?.members?.[0]?.name || email.split('@')[0],
+        role: 'participant',
+        company_id: existingUser?.companyId || existingProj?.companyId || 'prosur',
+        category_id: existingUser?.categoryId || existingProj?.categoryId || 'A',
+        target_companies: targetsWithPw,
+        registered_at: existingUser?.registeredAt || new Date().toISOString()
+      });
+
+      const updatedUser: RegisteredUser = {
+        id: existingUser?.id || ('user-' + email.replace(/[^a-zA-Z0-9]/g, '_')),
+        email,
+        name: existingUser?.name || existingProj?.members?.[0]?.name || email.split('@')[0],
+        role: 'participant',
+        companyId: existingUser?.companyId || existingProj?.companyId || 'prosur',
+        categoryId: existingUser?.categoryId || existingProj?.categoryId || 'A',
+        targetCompanies: cleanTargets,
+        password: newPw,
+        registeredAt: existingUser?.registeredAt || new Date().toISOString()
+      };
+
+      setAllUsers(prev => {
+        const idx = prev.findIndex(u => u.email?.toLowerCase().trim() === email);
+        const next = idx >= 0 ? prev.map(u => u.email?.toLowerCase().trim() === email ? updatedUser : u) : [updatedUser, ...prev];
+        localStorage.setItem('prosur_all_users_db', JSON.stringify(next));
+        return next;
+      });
+
+      fetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updatedUser)
+      }).catch(() => {});
+
+      setAuthPassword(newPw);
+      setRecoverCode('');
+      setRecoverCodeInput('');
+      setRecoverNewPassword('');
+      setRecoverStep('request');
+      setAuthMode('login');
+      setRecoverStatusMsg({ type: 'success', text: '¡Contraseña actualizada! Ya puedes iniciar sesión con tu nueva contraseña.' });
+    } catch (err) {
+      setRecoverStatusMsg({ type: 'error', text: 'Ocurrió un error al guardar tu nueva contraseña. Intenta nuevamente.' });
+    } finally {
+      setIsRecovering(false);
     }
   };
 
@@ -1943,68 +2106,199 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
       </div>
 
       {!currentUser ? (
-        <div className="max-w-4xl mx-auto px-4 py-16">
-          <div className="bg-white rounded-2xl border border-gray-200 shadow-xl overflow-hidden">
+        <div className="max-w-5xl mx-auto px-4 py-12 sm:py-16">
+          <div className="bg-white rounded-3xl border border-gray-200/90 shadow-2xl overflow-hidden">
             <div className="grid grid-cols-1 md:grid-cols-12">
               
-              <div className="md:col-span-5 bg-gradient-to-br from-gray-900 to-[#1a1a1a] p-8 text-white flex flex-col justify-between">
-                <div>
-                  <h2 className="text-2xl font-black uppercase tracking-tight leading-snug mb-4">
-                    Registra tu Solución en el Reto IA
+              <div className="md:col-span-5 bg-gradient-to-br from-[#0f172a] via-[#111827] to-[#1e293b] p-8 sm:p-9 text-white flex flex-col justify-between relative overflow-hidden">
+                <div className="absolute -top-24 -right-24 w-56 h-56 rounded-full bg-[#CC2027]/15 blur-3xl pointer-events-none" />
+                <div className="relative z-10">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-widest text-gray-200 mb-5">
+                    <Sparkles className="w-3 h-3 text-red-400" />
+                    Reto IA 2026–2027
+                  </span>
+                  <h2 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight mb-3">
+                    Portal de Proyectos Grupo Prosur
                   </h2>
-                  <p className="text-xs text-gray-400 leading-relaxed mb-8">
-                    Crea tu cuenta institucional, elige la empresa participante donde implementarás tu mejora y documenta tus avances con datos comprobables.
+                  <p className="text-xs text-gray-300/80 leading-relaxed mb-8">
+                    Registra tu solución, documenta tus avances con métricas reales y agenda tu demo de validación.
                   </p>
 
-                  <div className="space-y-3 pt-6 border-t border-gray-800">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block">
-                        Empresas Convocadas
-                      </span>
-                    </div>
+                  <div className="space-y-3 pt-6 border-t border-white/10">
+                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block">
+                      Empresas Participantes
+                    </span>
                     <div className="grid grid-cols-3 gap-2">
                       {PARTICIPATING_COMPANIES.filter(c => !['otros', 'multiempresa'].includes(c.id)).map(c => (
-                        <div key={c.id} className="bg-white p-1.5 rounded-lg border border-white/20 shadow-xs flex items-center justify-center h-12 hover:scale-[1.03] transition-all" title={c.name}>
-                          <img src={c.logo} alt={c.name} className="max-h-8 max-w-full object-contain" />
+                        <div key={c.id} className="bg-white p-1.5 rounded-xl flex items-center justify-center h-11 shadow-xs hover:scale-[1.03] transition-transform" title={c.name}>
+                          <img src={c.logo} alt={c.name} className="max-h-7 max-w-full object-contain" />
                         </div>
                       ))}
                     </div>
 
-                    {/* Multi Empresa en cuadro blanco hasta abajo */}
-                    <div className="bg-white p-2.5 rounded-xl border border-white/20 shadow-xs flex items-center justify-between hover:scale-[1.01] transition-all mt-2.5">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg bg-red-50 border border-red-100 flex items-center justify-center shrink-0">
-                          <img src="/logoprosur.png" alt="Multi Empresa" className="h-4 object-contain" />
-                        </div>
-                        <div>
-                          <div className="text-xs font-black text-gray-900 leading-tight">Multi Empresa</div>
-                          <div className="text-[10px] text-gray-500 font-medium">Equipos transversales inter-empresas</div>
-                        </div>
+                    <div className="bg-white/10 backdrop-blur-xs p-2.5 rounded-xl border border-white/15 flex items-center gap-2.5 mt-2">
+                      <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center shrink-0">
+                        <img src="/logoprosur.png" alt="Multi Empresa" className="h-4 object-contain" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-white leading-tight">Multi Empresa</div>
+                        <div className="text-[10px] text-gray-300">Equipos transversales del Grupo</div>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                <div className="pt-8 text-[11px] text-gray-500 font-medium">
-                  Organizado por Gerencia de Mejora Continua · Grupo Prosur
+                <div className="pt-8 text-[11px] text-gray-400 font-medium relative z-10">
+                  Gerencia de Mejora Continua · Grupo Prosur
                 </div>
               </div>
 
-              <div className="md:col-span-7 p-8 sm:p-10 flex flex-col justify-center">
+              <div className="md:col-span-7 p-8 sm:p-11 flex flex-col justify-center bg-white">
+                {/* Switcher moderno de pestañas */}
+                {authMode !== 'recover' && (
+                  <div className="inline-flex p-1 bg-gray-100 rounded-xl border border-gray-200/80 mb-7 self-start">
+                    <button
+                      type="button"
+                      onClick={() => { setAuthMode('login'); setRecoverStatusMsg(null); }}
+                      className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        authMode === 'login' ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500 hover:text-gray-900'
+                      }`}
+                    >
+                      Iniciar Sesión
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setAuthMode('register'); setRecoverStatusMsg(null); }}
+                      className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        authMode === 'register' ? 'bg-white text-[#CC2027] shadow-xs' : 'text-gray-500 hover:text-gray-900'
+                      }`}
+                    >
+                      Inscribir Proyecto
+                    </button>
+                  </div>
+                )}
+
                 <div className="mb-6">
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-[#CC2027] block mb-1">
-                    Acceso Oficial
-                  </span>
-                  <h3 className="text-xl font-black text-gray-900 tracking-tight">
-                    {authMode === 'login' ? 'Iniciar Sesión' : 'Inscripción de Proyecto'}
+                  <h3 className="text-2xl font-black text-gray-900 tracking-tight">
+                    {authMode === 'login'
+                      ? 'Bienvenido de vuelta'
+                      : authMode === 'register'
+                        ? 'Registrar nuevo proyecto'
+                        : 'Recuperar contraseña'}
                   </h3>
                   <p className="text-xs text-gray-500 mt-1">
-                    {authMode === 'login' 
-                      ? 'Ingresa tus credenciales institucionales para acceder a tu proyecto.' 
-                      : 'Completa los datos para registrar a tu equipo y proyecto en el Reto IA.'}
+                    {authMode === 'login'
+                      ? 'Ingresa con tu correo institucional y contraseña.'
+                      : authMode === 'register'
+                        ? 'Crea la cuenta de tu equipo para comenzar.'
+                        : 'Te enviaremos un código de verificación a tu correo registrado.'}
                   </p>
                 </div>
 
+                {recoverStatusMsg && (
+                  <div className={`mb-5 p-3.5 rounded-xl border text-xs leading-relaxed ${
+                    recoverStatusMsg.type === 'success'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : 'bg-red-50 border-red-200 text-red-800'
+                  }`}>
+                    {recoverStatusMsg.text}
+                  </div>
+                )}
+
+                {authMode === 'recover' ? (
+                  recoverStep === 'request' ? (
+                    <form onSubmit={handleRequestPasswordReset} className="space-y-4">
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-700 mb-1.5">
+                          Correo registrado *
+                        </label>
+                        <div className="relative">
+                          <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="email"
+                            required
+                            value={authEmail}
+                            onChange={(e) => setAuthEmail(e.target.value)}
+                            placeholder="tu.correo@empresa.com.mx"
+                            className="w-full pl-10 pr-4 py-3 rounded-xl bg-gray-50/70 focus:bg-white border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027] focus:ring-2 focus:ring-red-600/10 transition-all"
+                          />
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={isRecovering}
+                        className="w-full py-3 rounded-xl bg-[#CC2027] hover:bg-[#b01b21] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider shadow-sm transition-all cursor-pointer"
+                      >
+                        {isRecovering ? 'Enviando código...' : 'Enviar código de recuperación'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => { setAuthMode('login'); setRecoverStatusMsg(null); }}
+                        className="w-full py-2 text-xs font-semibold text-gray-500 hover:text-gray-900 transition-colors cursor-pointer"
+                      >
+                        ← Volver a Iniciar Sesión
+                      </button>
+                    </form>
+                  ) : (
+                    <form onSubmit={handleConfirmPasswordReset} className="space-y-4">
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-700 mb-1.5">
+                          Código de verificación (6 dígitos) *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={recoverCodeInput}
+                          onChange={(e) => setRecoverCodeInput(e.target.value)}
+                          placeholder="Ej: 482910"
+                          className="w-full px-4 py-3 rounded-xl bg-gray-50/70 focus:bg-white border border-gray-200 text-sm font-mono tracking-widest text-center focus:outline-none focus:border-[#CC2027]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-700 mb-1.5">
+                          Nueva contraseña *
+                        </label>
+                        <div className="relative">
+                          <Lock className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                          <input
+                            type={showAuthPassword ? 'text' : 'password'}
+                            required
+                            value={recoverNewPassword}
+                            onChange={(e) => setRecoverNewPassword(e.target.value)}
+                            placeholder="Mínimo 4 caracteres"
+                            className="w-full pl-10 pr-10 py-3 rounded-xl bg-gray-50/70 focus:bg-white border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowAuthPassword(!showAuthPassword)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 cursor-pointer"
+                          >
+                            {showAuthPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={isRecovering}
+                        className="w-full py-3 rounded-xl bg-[#CC2027] hover:bg-[#b01b21] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider shadow-sm transition-all cursor-pointer"
+                      >
+                        {isRecovering ? 'Actualizando...' : 'Guardar nueva contraseña'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => { setRecoverStep('request'); setRecoverStatusMsg(null); }}
+                        className="w-full py-2 text-xs font-semibold text-gray-500 hover:text-gray-900 transition-colors cursor-pointer"
+                      >
+                        Reenviar código o cambiar correo
+                      </button>
+                    </form>
+                  )
+                ) : (
                 <form onSubmit={handleLogin} className="space-y-4">
                   {authMode === 'register' && (
                     <div>
@@ -2019,7 +2313,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                           value={authName} 
                           onChange={(e) => setAuthName(e.target.value)} 
                           placeholder="Ej: Juan Pérez / Equipo Innovación"
-                          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027] focus:ring-2 focus:ring-red-600/10"
+                          className="w-full pl-10 pr-4 py-3 rounded-xl bg-gray-50/70 focus:bg-white border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027] focus:ring-2 focus:ring-red-600/10 transition-all"
                         />
                       </div>
                     </div>
@@ -2037,25 +2331,48 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                         value={authEmail} 
                         onChange={(e) => setAuthEmail(e.target.value)} 
                         placeholder="tu.correo@empresa.com.mx"
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027] focus:ring-2 focus:ring-red-600/10"
+                        className="w-full pl-10 pr-4 py-3 rounded-xl bg-gray-50/70 focus:bg-white border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027] focus:ring-2 focus:ring-red-600/10 transition-all"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-700 mb-1.5">
-                      Contraseña *
-                    </label>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-700">
+                        Contraseña *
+                      </label>
+                      {authMode === 'login' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthMode('recover');
+                            setRecoverStep('request');
+                            setRecoverStatusMsg(null);
+                          }}
+                          className="text-[11px] font-semibold text-[#CC2027] hover:underline cursor-pointer"
+                        >
+                          ¿Olvidaste tu contraseña?
+                        </button>
+                      )}
+                    </div>
                     <div className="relative">
                       <Lock className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                       <input 
-                        type="password" 
+                        type={showAuthPassword ? 'text' : 'password'}
                         required
                         value={authPassword} 
                         onChange={(e) => setAuthPassword(e.target.value)} 
                         placeholder="••••••••"
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027] focus:ring-2 focus:ring-red-600/10"
+                        className="w-full pl-10 pr-10 py-3 rounded-xl bg-gray-50/70 focus:bg-white border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027] focus:ring-2 focus:ring-red-600/10 transition-all"
                       />
+                      <button
+                        type="button"
+                        onClick={() => setShowAuthPassword(!showAuthPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 cursor-pointer"
+                        title={showAuthPassword ? 'Ocultar' : 'Mostrar'}
+                      >
+                        {showAuthPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
                     </div>
                   </div>
 
@@ -2068,7 +2385,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                         <select 
                           value={authCompany} 
                           onChange={(e) => setAuthCompany(e.target.value)}
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-medium focus:outline-none focus:border-[#CC2027]"
+                          className="w-full px-3.5 py-3 rounded-xl bg-gray-50/70 focus:bg-white border border-gray-200 text-xs font-medium focus:outline-none focus:border-[#CC2027]"
                         >
                           {PARTICIPATING_COMPANIES.map(c => (
                             <option key={c.id} value={c.id}>{c.name} - {c.subtitle}</option>
@@ -2126,7 +2443,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                         <select 
                           value={authCategory} 
                           onChange={(e) => setAuthCategory(e.target.value)}
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-medium focus:outline-none focus:border-[#CC2027]"
+                          className="w-full px-3.5 py-3 rounded-xl bg-gray-50/70 focus:bg-white border border-gray-200 text-xs font-medium focus:outline-none focus:border-[#CC2027]"
                         >
                           {CATEGORIES.map(cat => (
                             <option key={cat.id} value={cat.id}>Categoría {cat.id}: {cat.name}</option>
@@ -2138,34 +2455,12 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
 
                   <button 
                     type="submit"
-                    className="w-full py-3 rounded-xl bg-[#CC2027] hover:bg-[#b01b21] text-white font-bold text-xs uppercase tracking-wider shadow-sm hover:shadow transition-all cursor-pointer mt-2"
+                    className="w-full py-3.5 rounded-xl bg-[#CC2027] hover:bg-[#b01b21] text-white font-bold text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition-all cursor-pointer mt-2 active:scale-[0.99]"
                   >
                     {authMode === 'login' ? 'Entrar al Portal' : 'Registrar Proyecto'}
                   </button>
-
-                  {/* Acceso limpio y minimalista sin barras ni textos recargados */}
-                  <div className="pt-3 text-center">
-                    {authMode === 'login' ? (
-                      <button
-                        type="button"
-                        onClick={() => setAuthMode('register')}
-                        className="text-xs text-gray-600 hover:text-[#CC2027] font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5"
-                      >
-                        <span>¿No tienes cuenta?</span>
-                        <span className="font-bold underline decoration-red-200 hover:decoration-[#CC2027]">Inscribir Proyecto</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setAuthMode('login')}
-                        className="text-xs text-gray-600 hover:text-[#CC2027] font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5"
-                      >
-                        <span>¿Ya tienes cuenta?</span>
-                        <span className="font-bold underline decoration-red-200 hover:decoration-[#CC2027]">Iniciar Sesión</span>
-                      </button>
-                    )}
-                  </div>
                 </form>
+                )}
               </div>
             </div>
           </div>
@@ -2199,11 +2494,11 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                 </span>
               </button>
               <button
-                onClick={() => setAdminActiveTab('demos')}
-                className="px-3.5 py-1.5 bg-white hover:bg-emerald-50/50 rounded-lg border border-gray-200 text-right transition-colors cursor-pointer"
-                title="Ver Demos Aprobadas"
+                onClick={() => setAdminActiveTab('jury')}
+                className="px-3.5 py-1.5 bg-white hover:bg-emerald-50/50 rounded-lg border border-emerald-200 text-right transition-colors cursor-pointer"
+                title="Abrir Módulo de Jurado (Solo Demos Aprobadas)"
               >
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider block">Demos Aprobadas</span>
+                <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block">Demos Aprobadas</span>
                 <span className="text-lg font-black text-emerald-600 leading-none">
                   {allProjects.filter(p => p.demoStatus === 'approved').length}
                 </span>
@@ -2332,6 +2627,23 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                   adminActiveTab === 'demos' ? 'bg-[#CC2027] text-white' : 'bg-blue-100 text-blue-700'
                 }`}>
                   {allProjects.filter(p => p.demoStatus === 'scheduled').length}
+                </span>
+              </button>
+
+              <button
+                onClick={() => setAdminActiveTab('jury')}
+                className={`flex items-center gap-2 px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  adminActiveTab === 'jury'
+                    ? 'bg-white text-emerald-700 shadow-xs'
+                    : 'text-gray-500 hover:text-gray-900'
+                }`}
+              >
+                <Award className={`w-3.5 h-3.5 ${adminActiveTab === 'jury' ? 'text-emerald-600' : 'text-gray-500'}`} />
+                <span>Jurado</span>
+                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                  adminActiveTab === 'jury' ? 'bg-emerald-600 text-white' : 'bg-emerald-100 text-emerald-700'
+                }`}>
+                  {allProjects.filter(p => p.demoStatus === 'approved').length}
                 </span>
               </button>
 
@@ -2539,8 +2851,169 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
             </div>
           </div>
 
-          {/* VISTA 2: AGENDA DE DEMOS Y PRESENTACIONES */}
-          {adminActiveTab === 'demos' ? (() => {
+          {/* VISTA 2: MÓDULO DE JURADO (SOLO DEMOS APROBADAS Y VIDEOS) */}
+          {adminActiveTab === 'jury' ? (() => {
+            const approvedProjects = filteredProjects.filter(p => p.demoStatus === 'approved');
+            const withVideoCount = approvedProjects.filter(p => Boolean(p.youtubeUrl && p.youtubeUrl.trim())).length;
+
+            return (
+              <div className="space-y-6">
+                <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                      <Award className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h2 className="text-base font-black text-gray-900 uppercase tracking-tight">
+                        Módulo de Jurado — Finalistas Aprobados
+                      </h2>
+                      <p className="text-xs text-gray-500 mt-0.5">
+                        Visualización exclusiva para administradores de los proyectos aprobados y sus videos de demostración.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <span className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+                      {approvedProjects.length} Aprobados
+                    </span>
+                    <span className="px-3 py-1.5 rounded-lg bg-gray-100 border border-gray-200 text-gray-700 text-xs font-bold">
+                      {withVideoCount} con Video
+                    </span>
+                  </div>
+                </div>
+
+                {approvedProjects.length === 0 ? (
+                  <div className="bg-white rounded-2xl border border-gray-200 p-12 text-center space-y-2">
+                    <Award className="w-10 h-10 text-gray-300 mx-auto" />
+                    <h3 className="text-sm font-bold text-gray-700">No hay proyectos aprobados con los filtros actuales</h3>
+                    <p className="text-xs text-gray-500">Aprueba demos desde "Agenda de Demos" para que aparezcan aquí para el jurado.</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {approvedProjects.map(p => {
+                      const companyObj = PARTICIPATING_COMPANIES.find(c => c.id === p.companyId) || PARTICIPATING_COMPANIES[0];
+                      const embedUrl = getYouTubeEmbedUrl(p.youtubeUrl || '');
+                      const leader = p.members?.[0];
+
+                      return (
+                        <div key={p.id} className="bg-white rounded-2xl border border-gray-200 shadow-xs overflow-hidden flex flex-col justify-between">
+                          {/* Reproductor de Video */}
+                          <div className="aspect-video bg-gray-900 relative">
+                            {embedUrl ? (
+                              <iframe
+                                src={embedUrl}
+                                title={`Video Demo - ${p.title}`}
+                                className="w-full h-full"
+                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                allowFullScreen
+                              />
+                            ) : p.youtubeUrl && p.youtubeUrl.trim() ? (
+                              <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-white space-y-3">
+                                <Video className="w-10 h-10 text-red-400" />
+                                <p className="text-xs text-gray-300 max-w-sm">El proyecto tiene un enlace de video externo registrado:</p>
+                                <a
+                                  href={p.youtubeUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#CC2027] hover:bg-[#b01b21] text-white text-xs font-bold transition-colors"
+                                >
+                                  <Play className="w-3.5 h-3.5" />
+                                  <span>Abrir Video</span>
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                </a>
+                              </div>
+                            ) : (
+                              <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-gray-400 space-y-2">
+                                <Video className="w-9 h-9 text-gray-600" />
+                                <span className="text-xs font-semibold text-gray-300">Video pendiente de subir</span>
+                                <span className="text-[11px] text-gray-500">El equipo aún no ha agregado su enlace de YouTube en la ficha.</span>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Información para Evaluación del Jurado */}
+                          <div className="p-5 space-y-3 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <img src={companyObj.logo} alt={companyObj.name} className="h-5 max-w-[90px] object-contain" />
+                                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-gray-100 text-gray-700 border border-gray-200">
+                                  Cat. {p.categoryId}
+                                </span>
+                              </div>
+                              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                ✓ Aprobado 15 Ene
+                              </span>
+                            </div>
+
+                            <div>
+                              <h3 className="text-base font-black text-gray-900 leading-snug">{p.title}</h3>
+                              {leader && (
+                                <p className="text-[11px] text-gray-500 mt-0.5">
+                                  Líder: <strong className="text-gray-700">{leader.name}</strong> ({p.userId})
+                                </p>
+                              )}
+                            </div>
+
+                            {p.scope && (
+                              <p className="text-xs text-gray-600 leading-relaxed line-clamp-3">
+                                {p.scope}
+                              </p>
+                            )}
+
+                            {p.verifiableMetrics && p.verifiableMetrics.trim().length > 0 && (
+                              <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/80 text-xs">
+                                <span className="text-[10px] font-bold uppercase text-emerald-800 flex items-center gap-1 mb-1">
+                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Métricas Comprobables
+                                </span>
+                                <p className="text-emerald-950 text-xs leading-relaxed line-clamp-3">
+                                  {p.verifiableMetrics}
+                                </p>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="px-5 py-3.5 bg-gray-50 border-t border-gray-100 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              {p.githubUrl && (
+                                <a
+                                  href={p.githubUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-gray-100 border border-gray-200 text-xs font-semibold text-gray-700 transition-colors"
+                                >
+                                  <GithubIcon className="w-3.5 h-3.5" />
+                                  <span>GitHub</span>
+                                </a>
+                              )}
+                              {p.youtubeUrl && (
+                                <a
+                                  href={p.youtubeUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-red-50 border border-gray-200 text-xs font-semibold text-red-600 transition-colors"
+                                >
+                                  <Play className="w-3.5 h-3.5" />
+                                  <span>YouTube</span>
+                                </a>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => openProjectSheet(p)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gray-900 hover:bg-black text-white text-xs font-bold transition-colors cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Ver ficha completa</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })() : adminActiveTab === 'demos' ? (() => {
             const scheduledDemos = filteredProjects
               .filter(p => p.demoStatus === 'scheduled')
               .sort((a, b) => {
