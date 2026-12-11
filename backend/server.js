@@ -1079,6 +1079,140 @@ const BUILTIN_ADMINS = [
 const normEmail = (e) => String(e || '').toLowerCase().trim();
 const findBuiltin = (email) => BUILTIN_ADMINS.find(a => a.email === normEmail(email));
 
+// --- Sincronización de usuarios con Supabase REST (respaldo ante reinicios de disco efímero) ---
+const SUPABASE_URL = (process.env.SUPABASE_URL || 'https://xbgyceasmylqlgoipgsr.supabase.co').replace(/\/+$/, '');
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhiZ3ljZWFzbXlscWxnb2lwZ3NyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0NzI4MzQsImV4cCI6MjEwNDA0ODgzNH0.0Fex9khlz9KLUvM4wHVAliXi9N2e6wQSt4pPj2QkXHQ';
+const SUPABASE_USERS_ENDPOINT = `${SUPABASE_URL}/rest/v1/registered_users`;
+
+function sbHeaders(extra = {}) {
+  return {
+    apikey: SUPABASE_KEY,
+    Authorization: `Bearer ${SUPABASE_KEY}`,
+    'Content-Type': 'application/json',
+    ...extra
+  };
+}
+async function sbFetch(url, options = {}) {
+  if (!SUPABASE_URL || !SUPABASE_KEY) return null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 4000);
+  try {
+    return await fetch(url, { ...options, signal: ctrl.signal });
+  } catch (e) {
+    console.warn('[auth/supabase] Request failed:', e.message);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function fromSupabaseUser(row) {
+  if (!row || !row.email) return null;
+  const email = normEmail(row.email);
+  const rawTargets = Array.isArray(row.target_companies) ? row.target_companies : [];
+  const pwEntry = rawTargets.find(t => typeof t === 'string' && t.startsWith('__pw__:'));
+  const cleanTargets = rawTargets.filter(t => typeof t === 'string' && !t.startsWith('__pw__:'));
+  const password = row.password_hash || (pwEntry ? pwEntry.slice(7) : undefined);
+  return {
+    id: row.id || ('user-' + email.replace(/[^a-zA-Z0-9]/g, '_')),
+    email,
+    name: row.name || email.split('@')[0],
+    role: row.role || 'participant',
+    companyId: row.company_id || 'prosur',
+    ...(row.category_id ? { categoryId: row.category_id } : {}),
+    ...(cleanTargets.length ? { targetCompanies: cleanTargets } : {}),
+    ...(password ? { password } : {}),
+    ...(typeof row.two_factor_enabled === 'boolean' ? { twoFactorEnabled: row.two_factor_enabled } : {}),
+    ...(typeof row.email_verified === 'boolean' ? { emailVerified: row.email_verified } : {}),
+    ...(row.avatar_url ? { avatar: row.avatar_url } : {}),
+    registeredAt: row.registered_at || new Date().toISOString()
+  };
+}
+function toSupabaseUser(u) {
+  const email = normEmail(u.email);
+  const cleanTargets = Array.isArray(u.targetCompanies)
+    ? u.targetCompanies.filter(t => typeof t === 'string' && !t.startsWith('__pw__:'))
+    : [];
+  const row = {
+    id: u.id || ('user-' + email.replace(/[^a-zA-Z0-9]/g, '_')),
+    email,
+    name: u.name || email.split('@')[0],
+    role: u.role || 'participant',
+    company_id: u.companyId || 'prosur',
+    category_id: u.categoryId || null,
+    target_companies: cleanTargets,
+    registered_at: u.registeredAt || new Date().toISOString(),
+    two_factor_enabled: u.role === 'admin' ? true : !!u.twoFactorEnabled,
+    email_verified: !!u.emailVerified
+  };
+  if (u.password && isHashed(u.password)) row.password_hash = u.password;
+  if (u.avatar !== undefined) row.avatar_url = u.avatar || null;
+  return row;
+}
+function mergeUserRecords(local, remote) {
+  if (!local) return remote;
+  if (!remote) return local;
+  const merged = { ...remote, ...local };
+  if (remote.id && (!local.id || local.id.startsWith('user-'))) merged.id = remote.id;
+  if (isHashed(local.password)) merged.password = local.password;
+  else if (isHashed(remote.password)) merged.password = remote.password;
+  else merged.password = local.password || remote.password;
+  if (local.twoFactorEnabled === undefined && remote.twoFactorEnabled !== undefined) merged.twoFactorEnabled = remote.twoFactorEnabled;
+  if (local.emailVerified === undefined && remote.emailVerified !== undefined) merged.emailVerified = remote.emailVerified;
+  if (!local.avatar && remote.avatar) merged.avatar = remote.avatar;
+  return merged;
+}
+async function fetchSupabaseUsers() {
+  const res = await sbFetch(`${SUPABASE_USERS_ENDPOINT}?select=*`, { headers: sbHeaders() });
+  if (!res || !res.ok) return null;
+  try {
+    const rows = await res.json();
+    return Array.isArray(rows) ? rows.map(fromSupabaseUser).filter(Boolean) : null;
+  } catch { return null; }
+}
+async function fetchSupabaseUserByEmail(email) {
+  const em = normEmail(email);
+  if (!em) return null;
+  const res = await sbFetch(`${SUPABASE_USERS_ENDPOINT}?email=eq.${encodeURIComponent(em)}&select=*&limit=1`, { headers: sbHeaders() });
+  if (!res || !res.ok) return null;
+  try {
+    const rows = await res.json();
+    return Array.isArray(rows) && rows.length > 0 ? fromSupabaseUser(rows[0]) : null;
+  } catch { return null; }
+}
+async function syncUserToSupabase(user) {
+  if (!user || !user.email) return false;
+  const payload = toSupabaseUser(user);
+  const { id, ...patchBody } = payload;
+  const patchRes = await sbFetch(`${SUPABASE_USERS_ENDPOINT}?email=eq.${encodeURIComponent(payload.email)}`, {
+    method: 'PATCH',
+    headers: sbHeaders({ Prefer: 'return=representation' }),
+    body: JSON.stringify(patchBody)
+  });
+  if (patchRes && patchRes.ok) {
+    try {
+      const updated = await patchRes.json();
+      if (Array.isArray(updated) && updated.length > 0) return true;
+    } catch {}
+  }
+  const postRes = await sbFetch(`${SUPABASE_USERS_ENDPOINT}?on_conflict=id`, {
+    method: 'POST',
+    headers: sbHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
+    body: JSON.stringify(payload)
+  });
+  return !!(postRes && postRes.ok);
+}
+async function deleteUserFromSupabase(idOrEmail) {
+  if (!idOrEmail) return false;
+  const filter = String(idOrEmail).includes('@')
+    ? `email=eq.${encodeURIComponent(normEmail(idOrEmail))}`
+    : `id=eq.${encodeURIComponent(idOrEmail)}`;
+  const res = await sbFetch(`${SUPABASE_USERS_ENDPOINT}?${filter}`, {
+    method: 'DELETE',
+    headers: sbHeaders({ Prefer: 'return=minimal' })
+  });
+  return !!(res && res.ok);
+}
+
 function readUsers() {
   initDataStorage();
   if (!fs.existsSync(usersFilePath)) return [];
@@ -1088,6 +1222,20 @@ function writeUsers(users) {
   initDataStorage();
   fs.writeFileSync(usersFilePath, JSON.stringify(users, null, 2), 'utf-8');
 }
+async function readUsersAsync() {
+  const local = readUsers();
+  const remote = await fetchSupabaseUsers();
+  if (!remote) return local;
+  const byEmail = new Map();
+  for (const r of remote) byEmail.set(normEmail(r.email), r);
+  for (const l of local) {
+    const em = normEmail(l.email);
+    byEmail.set(em, mergeUserRecords(l, byEmail.get(em)));
+  }
+  const merged = Array.from(byEmail.values());
+  writeUsers(merged);
+  return merged;
+}
 function publicUser(u) {
   const { password, passwordOverride, ...rest } = u;
   return rest;
@@ -1095,12 +1243,27 @@ function publicUser(u) {
 function sessionUser(u) {
   return { id: u.id, email: u.email, name: u.name, role: u.role, companyId: u.companyId || 'prosur',
     categoryId: u.categoryId, targetCompanies: u.targetCompanies,
+    ...(u.avatar ? { avatar: u.avatar } : {}),
     twoFactorEnabled: u.role === 'admin' ? true : !!u.twoFactorEnabled, emailVerified: !!u.emailVerified };
 }
-// Obtiene (o crea para admins integrados) el registro persistido
+// Obtiene el registro persistido (hidratando desde Supabase si falta o tiene campos más recientes)
 function loadAccount(email) {
   const users = readUsers();
   const idx = users.findIndex(u => normEmail(u.email) === normEmail(email));
+  return { users, idx, user: idx >= 0 ? users[idx] : null };
+}
+async function loadAccountAsync(email) {
+  const users = readUsers();
+  const em = normEmail(email);
+  let idx = users.findIndex(u => normEmail(u.email) === em);
+  const local = idx >= 0 ? users[idx] : null;
+  const remote = await fetchSupabaseUserByEmail(em);
+  if (remote) {
+    const merged = mergeUserRecords(local, remote);
+    if (idx >= 0) { users[idx] = merged; }
+    else { users.unshift(merged); idx = 0; }
+    writeUsers(users);
+  }
   return { users, idx, user: idx >= 0 ? users[idx] : null };
 }
 
@@ -1166,18 +1329,19 @@ app.post('/api/auth/login', async (req, res) => {
     const email = normEmail(req.body?.email);
     const password = req.body?.password;
     if (!email || typeof password !== 'string') return res.status(400).json({ error: 'Correo y contraseña requeridos.' });
-    const { users, idx, user } = loadAccount(email);
+    const { users, idx, user } = await loadAccountAsync(email);
     const builtin = findBuiltin(email);
     let account = null;
     if (user && user.password && verifyPassword(password, user.password)) {
       account = user;
-      if (!isHashed(user.password)) { // hashing perezoso
+      if (!isHashed(user.password)) { // hashing perezoso + sync a Supabase
         users[idx] = { ...user, password: hashPassword(password), passwordUpgradedAt: new Date().toISOString() };
         writeUsers(users);
         account = users[idx];
+        await syncUserToSupabase(account);
       }
     } else if (builtin && builtin.passwords.some(p => safeEq(password, p))) {
-      account = { id: builtin.id, email: builtin.email, name: builtin.name, role: 'admin', companyId: builtin.companyId };
+      account = { ...(user || {}), id: user?.id || builtin.id, email: builtin.email, name: user?.name || builtin.name, role: 'admin', companyId: user?.companyId || builtin.companyId };
     }
     if (!account) {
       const exists = !!builtin || !!(user && user.password);
@@ -1195,7 +1359,7 @@ app.post('/api/auth/login', async (req, res) => {
   }
 });
 
-app.post('/api/auth/verify-otp', (req, res) => {
+app.post('/api/auth/verify-otp', async (req, res) => {
   try {
     const { email, code, challengeId } = req.body || {};
     const c = otpChallenges.get(challengeId);
@@ -1204,13 +1368,14 @@ app.post('/api/auth/verify-otp', (req, res) => {
     const r = checkChallenge(challengeId, email, code, purpose);
     if (!r.ok) return res.status(401).json({ error: r.error });
     const em = normEmail(email);
-    const { users, idx, user } = loadAccount(em);
+    const { users, idx, user } = await loadAccountAsync(em);
     const builtin = findBuiltin(em);
     let account;
     if (user) {
       users[idx] = { ...user, emailVerified: true, updatedAt: new Date().toISOString() };
       writeUsers(users);
       account = users[idx];
+      await syncUserToSupabase(account);
     } else if (builtin) {
       account = { id: builtin.id, email: builtin.email, name: builtin.name, role: 'admin', companyId: builtin.companyId, emailVerified: true };
     } else {
@@ -1246,11 +1411,11 @@ app.post('/api/auth/resend-otp', async (req, res) => {
 app.post('/api/auth/register', async (req, res) => {
   try {
     const email = normEmail(req.body?.email);
-    const { password, name, companyId, categoryId, targetCompanies } = req.body || {};
+    const { password, name, companyId, categoryId, targetCompanies, avatar } = req.body || {};
     if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'Correo inválido.' });
     if (typeof password !== 'string' || password.length < 6) return res.status(400).json({ error: 'La contraseña debe tener al menos 6 caracteres.' });
     if (findBuiltin(email)) return res.status(409).json({ error: 'Este correo ya está registrado.' });
-    const { users, idx, user } = loadAccount(email);
+    const { users, idx, user } = await loadAccountAsync(email);
     if (user && user.emailVerified !== false && user.password) return res.status(409).json({ error: 'Este correo ya está registrado.' });
     const role = req.body?.role === 'guest' ? 'guest' : 'participant'; // nunca admin
     const record = {
@@ -1260,6 +1425,7 @@ app.post('/api/auth/register', async (req, res) => {
       companyId: companyId || user?.companyId || 'prosur',
       categoryId: categoryId || user?.categoryId,
       targetCompanies: targetCompanies || user?.targetCompanies,
+      ...(avatar ? { avatar } : {}),
       password: hashPassword(password),
       emailVerified: false,
       twoFactorEnabled: !!user?.twoFactorEnabled,
@@ -1267,6 +1433,7 @@ app.post('/api/auth/register', async (req, res) => {
     };
     if (idx >= 0) users[idx] = record; else users.unshift(record);
     writeUsers(users);
+    await syncUserToSupabase(record);
     return issueChallenge(res, email, 'register', { requiresEmailVerification: true, role });
   } catch (error) {
     console.error('Error in POST /api/auth/register:', error);
@@ -1274,14 +1441,15 @@ app.post('/api/auth/register', async (req, res) => {
   }
 });
 
-app.post('/api/auth/toggle-2fa', requireAuth, (req, res) => {
+app.post('/api/auth/toggle-2fa', requireAuth, async (req, res) => {
   try {
-    const { users, idx, user } = loadAccount(req.auth.email);
+    const { users, idx, user } = await loadAccountAsync(req.auth.email);
     if (req.auth.role === 'admin') return res.json({ success: true, twoFactorEnabled: true, message: 'Los administradores siempre usan 2FA.' });
     if (!user) return res.status(404).json({ error: 'Usuario no encontrado.' });
     const enabled = typeof req.body?.enabled === 'boolean' ? req.body.enabled : !user.twoFactorEnabled;
     users[idx] = { ...user, twoFactorEnabled: enabled, updatedAt: new Date().toISOString() };
     writeUsers(users);
+    await syncUserToSupabase(users[idx]);
     res.json({ success: true, twoFactorEnabled: enabled, user: sessionUser(users[idx]) });
   } catch (error) {
     console.error('Error in POST /api/auth/toggle-2fa:', error);
@@ -1293,7 +1461,7 @@ app.post('/api/auth/request-reset', async (req, res) => {
   try {
     const email = normEmail(req.body?.email);
     if (!email) return res.status(400).json({ error: 'Correo requerido.' });
-    const { user } = loadAccount(email);
+    const { user } = await loadAccountAsync(email);
     if (!user || findBuiltin(email)) {
       // No revelar existencia de cuentas; reto falso
       return res.json({ challengeId: randomBytes(16).toString('hex'), email });
@@ -1305,16 +1473,17 @@ app.post('/api/auth/request-reset', async (req, res) => {
   }
 });
 
-app.post('/api/auth/confirm-reset', (req, res) => {
+app.post('/api/auth/confirm-reset', async (req, res) => {
   try {
     const { email, code, challengeId, newPassword } = req.body || {};
     if (typeof newPassword !== 'string' || newPassword.length < 6) return res.status(400).json({ error: 'La contraseña debe tener al menos 6 caracteres.' });
     const r = checkChallenge(challengeId, email, code, 'reset');
     if (!r.ok) return res.status(401).json({ error: r.error });
-    const { users, idx, user } = loadAccount(email);
+    const { users, idx, user } = await loadAccountAsync(email);
     if (!user) return res.status(404).json({ error: 'Usuario no encontrado.' });
     users[idx] = { ...user, password: hashPassword(newPassword), emailVerified: true, updatedAt: new Date().toISOString() };
     writeUsers(users);
+    await syncUserToSupabase(users[idx]);
     res.json({ success: true });
   } catch (error) {
     console.error('Error in POST /api/auth/confirm-reset:', error);
@@ -1323,9 +1492,10 @@ app.post('/api/auth/confirm-reset', (req, res) => {
 });
 
 // --- Endpoints del API de Usuarios Registrados ---
-app.get('/api/users', requireAdmin, (req, res) => {
+app.get('/api/users', requireAdmin, async (req, res) => {
   try {
-    res.json(readUsers().map(publicUser));
+    const users = await readUsersAsync();
+    res.json(users.map(publicUser));
   } catch (error) {
     console.error("Error in GET /api/users:", error);
     res.status(500).json({ error: error.message });
@@ -1333,9 +1503,8 @@ app.get('/api/users', requireAdmin, (req, res) => {
 });
 
 // Sincronización/alta heredada: nunca permite crear admins ni elevar roles; hashea contraseñas.
-app.post('/api/users', (req, res) => {
+app.post('/api/users', async (req, res) => {
   try {
-    const users = readUsers();
     const user = req.body;
     if (!user || (!user.email && !user.id)) {
       return res.status(400).json({ error: "Missing user email or id." });
@@ -1345,9 +1514,14 @@ app.post('/api/users', (req, res) => {
     const isAdminCaller = auth?.role === 'admin';
     const email = normEmail(user.email);
     if (findBuiltin(email)) return res.status(403).json({ error: 'Cuenta reservada.' });
+    const { users } = email ? await loadAccountAsync(email) : { users: readUsers() };
     const idx = users.findIndex(u => (u.email && normEmail(u.email) === email) || (u.id && u.id === user.id));
     const incoming = { ...user };
     if (email) incoming.email = email;
+    if (incoming.avatar_url !== undefined && incoming.avatar === undefined) {
+      incoming.avatar = incoming.avatar_url;
+      delete incoming.avatar_url;
+    }
     if (typeof incoming.password === 'string' && incoming.password && !isHashed(incoming.password)) {
       incoming.password = hashPassword(incoming.password);
     }
@@ -1360,25 +1534,32 @@ app.post('/api/users', (req, res) => {
       }
       if (idx >= 0) { delete incoming.role; }
     }
+    let saved;
     if (idx >= 0) {
       users[idx] = { ...users[idx], ...incoming, updatedAt: new Date().toISOString() };
+      saved = users[idx];
     } else {
-      users.unshift({ ...incoming, id: incoming.id || 'user-' + Date.now(), registeredAt: new Date().toISOString() });
+      saved = { ...incoming, id: incoming.id || 'user-' + Date.now(), registeredAt: new Date().toISOString() };
+      users.unshift(saved);
     }
     writeUsers(users);
-    res.status(200).json({ success: true, user: publicUser(idx >= 0 ? users[idx] : users[0]) });
+    await syncUserToSupabase(saved);
+    res.status(200).json({ success: true, user: publicUser(saved) });
   } catch (error) {
     console.error("Error in POST /api/users:", error);
     res.status(500).json({ error: error.message });
   }
 });
 
-app.delete('/api/users/:id', requireAdmin, (req, res) => {
+app.delete('/api/users/:id', requireAdmin, async (req, res) => {
   try {
     const id = req.params.id;
     if (findBuiltin(id)) return res.status(403).json({ error: 'No se pueden eliminar administradores integrados.' });
-    const users = readUsers().filter(u => u.id !== id && normEmail(u.email) !== normEmail(id));
+    const current = readUsers();
+    const target = current.find(u => u.id === id || normEmail(u.email) === normEmail(id));
+    const users = current.filter(u => u.id !== id && normEmail(u.email) !== normEmail(id));
     writeUsers(users);
+    await deleteUserFromSupabase(target?.email || id);
     res.status(200).json({ success: true });
   } catch (error) {
     console.error("Error in DELETE /api/users/:id:", error);

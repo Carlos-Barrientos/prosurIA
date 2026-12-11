@@ -166,6 +166,9 @@ export interface RegisteredUser {
   targetCompanies?: string[];
   categoryId?: string;
   registeredAt?: string;
+  twoFactorEnabled?: boolean;
+  emailVerified?: boolean;
+  avatar?: string;
 }
 
 export const DEFAULT_ADMIN_USERS: RegisteredUser[] = [
@@ -786,6 +789,10 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
       try {
         const { data: sUsers, error: sErr } = await supabase.from('registered_users').select('*');
         if (!sErr && sUsers && Array.isArray(sUsers)) {
+          let avatarMap: Record<string, string> = {};
+          try { avatarMap = JSON.parse(localStorage.getItem('prosur_user_avatars') || '{}'); } catch { avatarMap = {}; }
+          let avatarMapChanged = false;
+
           sUsers.forEach((su: any) => {
             if (su && su.email) {
               const suEmail = su.email.toLowerCase().trim();
@@ -794,6 +801,12 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
               const cleanTargets = rawTargets.filter(t => typeof t === 'string' && !t.startsWith('__pw__:'));
               const existingCached = userMap.get(suEmail);
               const finalPassword = pwEntry ? pwEntry.replace('__pw__:', '') : (existingCached?.password || '');
+              const finalAvatar = su.avatar_url || existingCached?.avatar || avatarMap[suEmail] || undefined;
+
+              if (su.avatar_url && avatarMap[suEmail] !== su.avatar_url) {
+                avatarMap[suEmail] = su.avatar_url;
+                avatarMapChanged = true;
+              }
 
               userMap.set(suEmail, {
                 id: su.id,
@@ -804,10 +817,35 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                 categoryId: su.category_id,
                 targetCompanies: cleanTargets,
                 password: finalPassword,
-                registeredAt: su.registered_at
+                registeredAt: su.registered_at,
+                twoFactorEnabled: typeof su.two_factor_enabled === 'boolean' ? su.two_factor_enabled : existingCached?.twoFactorEnabled,
+                emailVerified: typeof su.email_verified === 'boolean' ? su.email_verified : existingCached?.emailVerified,
+                avatar: finalAvatar
               });
             }
           });
+
+          if (avatarMapChanged) {
+            try { localStorage.setItem('prosur_user_avatars', JSON.stringify(avatarMap)); } catch {}
+          }
+
+          if (currentUser?.email) {
+            const syncedMe = userMap.get(currentUser.email.toLowerCase().trim());
+            if (syncedMe) {
+              const nextAvatar = syncedMe.avatar || currentUser.avatar;
+              const next2FA = currentUser.role === 'admin'
+                ? true
+                : (typeof syncedMe.twoFactorEnabled === 'boolean' ? syncedMe.twoFactorEnabled : currentUser.twoFactorEnabled);
+              if (nextAvatar !== currentUser.avatar || next2FA !== currentUser.twoFactorEnabled) {
+                const refreshed = { ...currentUser, avatar: nextAvatar, twoFactorEnabled: next2FA };
+                setCurrentUser(refreshed);
+                localStorage.setItem('prosur_portal_user', JSON.stringify(refreshed));
+                if (nextAvatar) setUserAvatar(nextAvatar);
+                window.dispatchEvent(new Event('prosur:user-updated'));
+                window.dispatchEvent(new Event('prosur-auth-changed'));
+              }
+            }
+          }
 
           // Si hay usuarios en localStorage o backend que no están en Supabase, subirlos automáticamente
           const missingInSupabase = [...localUsers, ...backendUsers].filter(lu => 
@@ -827,7 +865,10 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                 company_id: u.companyId,
                 category_id: u.categoryId,
                 target_companies: targetsWithPw,
-                registered_at: u.registeredAt || new Date().toISOString()
+                registered_at: u.registeredAt || new Date().toISOString(),
+                ...(typeof u.twoFactorEnabled === 'boolean' ? { two_factor_enabled: u.twoFactorEnabled } : {}),
+                ...(typeof u.emailVerified === 'boolean' ? { email_verified: u.emailVerified } : {}),
+                ...(u.avatar ? { avatar_url: u.avatar } : {})
               });
             }
           }
@@ -896,7 +937,10 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
             company_id: u.companyId,
             category_id: u.categoryId,
             target_companies: u.targetCompanies || [],
-            registered_at: u.registeredAt || new Date().toISOString()
+            registered_at: u.registeredAt || new Date().toISOString(),
+            ...(typeof u.twoFactorEnabled === 'boolean' ? { two_factor_enabled: u.twoFactorEnabled } : {}),
+            ...(typeof u.emailVerified === 'boolean' ? { email_verified: u.emailVerified } : {}),
+            ...(u.avatar ? { avatar_url: u.avatar } : {})
           }))
         ).catch(() => {});
       } catch (e) {}
@@ -1336,12 +1380,27 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
   const completeSession = (user: any, token: string) => {
     localStorage.setItem(AUTH_TOKEN_KEY, token);
     const normalizedEmail = String(user.email).toLowerCase().trim();
+    let cachedAvatar = '';
+    try {
+      const map = JSON.parse(localStorage.getItem('prosur_user_avatars') || '{}');
+      cachedAvatar = map[normalizedEmail] || '';
+    } catch {}
+    const resolvedAvatar = user.avatar || user.avatar_url || allUsers.find(u => u.email?.toLowerCase().trim() === normalizedEmail)?.avatar || cachedAvatar || undefined;
+    if (resolvedAvatar) {
+      try {
+        const map = JSON.parse(localStorage.getItem('prosur_user_avatars') || '{}');
+        map[normalizedEmail] = resolvedAvatar;
+        localStorage.setItem('prosur_user_avatars', JSON.stringify(map));
+      } catch {}
+      setUserAvatar(resolvedAvatar);
+    }
     const sessionUser = {
       email: user.email,
       name: user.name,
       role: user.role as 'participant' | 'admin' | 'guest',
       companyId: user.companyId || 'prosur',
-      twoFactorEnabled: !!user.twoFactorEnabled
+      twoFactorEnabled: user.role === 'admin' ? true : !!user.twoFactorEnabled,
+      avatar: resolvedAvatar
     };
     setAuthStep('form');
     setOtpState(null);
@@ -1350,6 +1409,8 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
     setRecoverStatusMsg(null);
     setCurrentUser(sessionUser);
     localStorage.setItem('prosur_portal_user', JSON.stringify(sessionUser));
+    window.dispatchEvent(new Event('prosur:user-updated'));
+    window.dispatchEvent(new Event('prosur-auth-changed'));
     if (sessionUser.role === 'guest' || sessionUser.role === 'admin') return;
 
     const userProjects = allProjects.filter(p => p.userId?.toLowerCase().trim() === normalizedEmail);
@@ -1387,7 +1448,9 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
       companyId: company,
       targetCompanies: company === 'multiempresa' ? authTargetCompanies : undefined,
       categoryId: authCategory,
-      registeredAt: new Date().toISOString()
+      registeredAt: new Date().toISOString(),
+      twoFactorEnabled: !!user.twoFactorEnabled,
+      emailVerified: true
     };
     setAllUsers(prev => {
       const idx = prev.findIndex(u => u.email.toLowerCase().trim() === normalizedEmail);
@@ -1406,7 +1469,9 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
         company_id: userRecord.companyId,
         category_id: userRecord.categoryId,
         target_companies: userRecord.targetCompanies || [],
-        registered_at: userRecord.registeredAt
+        registered_at: userRecord.registeredAt,
+        two_factor_enabled: !!user.twoFactorEnabled,
+        email_verified: true
       });
     } catch (err) { console.log('Error guardando perfil en Supabase:', err); }
 
@@ -1643,13 +1708,31 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
     setCurrentUser(updated);
     localStorage.setItem('prosur_portal_user', JSON.stringify(updated));
     setUserAvatar(dataUrl);
+    setAllUsers(prev => {
+      const next = prev.map(u => u.email?.toLowerCase().trim() === key ? { ...u, avatar: dataUrl || undefined } : u);
+      localStorage.setItem('prosur_all_users_db', JSON.stringify(next));
+      return next;
+    });
     window.dispatchEvent(new Event('prosur:user-updated'));
     window.dispatchEvent(new Event('prosur-auth-changed'));
+    // Persistir avatar_url en Supabase para que sobreviva entre dispositivos/sesiones
+    const knownUser = allUsers.find(u => u.email?.toLowerCase().trim() === key);
+    supabase.from('registered_users').upsert({
+      id: knownUser?.id || ('user-' + key.replace(/[^a-zA-Z0-9]/g, '_')),
+      email: key,
+      name: currentUser.name || knownUser?.name || key.split('@')[0],
+      role: currentUser.role,
+      company_id: currentUser.companyId || knownUser?.companyId || 'prosur',
+      category_id: knownUser?.categoryId || 'A',
+      target_companies: knownUser?.targetCompanies || [],
+      registered_at: knownUser?.registeredAt || new Date().toISOString(),
+      avatar_url: dataUrl || null
+    }).then(() => {}, () => {});
     if (currentUser.role !== 'admin') {
       fetch('/api/users', {
         method: 'POST',
         headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ email: key, avatar: dataUrl })
+        body: JSON.stringify({ email: key, avatar: dataUrl, avatar_url: dataUrl })
       }).catch(() => {});
     }
   };
@@ -1696,6 +1779,16 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
         const updated = { ...currentUser, twoFactorEnabled: r.data.twoFactorEnabled };
         setCurrentUser(updated);
         localStorage.setItem('prosur_portal_user', JSON.stringify(updated));
+        const key = currentUser.email.toLowerCase().trim();
+        setAllUsers(prev => {
+          const next = prev.map(u => u.email?.toLowerCase().trim() === key ? { ...u, twoFactorEnabled: r.data.twoFactorEnabled } : u);
+          localStorage.setItem('prosur_all_users_db', JSON.stringify(next));
+          return next;
+        });
+        supabase.from('registered_users')
+          .update({ two_factor_enabled: r.data.twoFactorEnabled })
+          .ilike('email', key)
+          .then(() => {}, () => {});
         window.dispatchEvent(new Event('prosur:user-updated'));
         window.dispatchEvent(new Event('prosur-auth-changed'));
         setProfileMsg({ type: 'success', text: r.data.twoFactorEnabled ? 'Verificación en dos pasos activada. Te pediremos un código por correo al iniciar sesión.' : 'Verificación en dos pasos desactivada.' });
