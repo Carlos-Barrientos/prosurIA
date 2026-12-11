@@ -346,8 +346,31 @@ interface ProjectPortalProps {
   initialCategory?: string | null;
 }
 
+const AUTH_TOKEN_KEY = 'prosur_auth_token';
+const authHeaders = (extra: Record<string, string> = {}): Record<string, string> => {
+  const t = typeof window !== 'undefined' ? localStorage.getItem(AUTH_TOKEN_KEY) : null;
+  return t ? { ...extra, Authorization: `Bearer ${t}` } : extra;
+};
+
+// Llamada a la API de autenticación. `unavailable` = backend caído / ruta inexistente (permite fallback legado).
+const authApi = async (path: string, body: any) => {
+  try {
+    const res = await fetch(`/api/auth/${path}`, {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(body)
+    });
+    let data: any = null;
+    try { data = await res.json(); } catch { data = null; }
+    const unavailable = res.status === 404 || res.status === 405 || res.status === 500 || res.status === 503 || (res.ok && !data);
+    return { ok: res.ok && !!data, status: res.status, data, unavailable };
+  } catch {
+    return { ok: false, status: 0, data: null as any, unavailable: true };
+  }
+};
+
 export default function ProjectPortal({ onBack, initialCategory }: ProjectPortalProps) {
-  const [currentUser, setCurrentUser] = useState<{ email: string; name: string; role: 'participant' | 'admin' | 'guest'; companyId: string } | null>(() => {
+  const [currentUser, setCurrentUser] = useState<{ email: string; name: string; role: 'participant' | 'admin' | 'guest'; companyId: string; twoFactorEnabled?: boolean } | null>(() => {
     const saved = localStorage.getItem('prosur_portal_user');
     if (saved) {
       try {
@@ -405,6 +428,19 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
   const [authTargetCompanies, setAuthTargetCompanies] = useState<string[]>([]);
   const [authCategory, setAuthCategory] = useState(initialCategory || 'A');
   const [spotlightCompanyId, setSpotlightCompanyId] = useState<string | null>(null);
+  const [authStep, setAuthStep] = useState<'form' | 'otp'>('form');
+  const [otpState, setOtpState] = useState<{ challengeId: string; email: string; purpose: 'login' | 'register' } | null>(null);
+  const [otpInput, setOtpInput] = useState('');
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [recoverChallengeId, setRecoverChallengeId] = useState('');
+  const [twoFABusy, setTwoFABusy] = useState(false);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const t = setTimeout(() => setOtpCooldown(c => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [otpCooldown]);
 
   // Modal para edición de proyecto por parte del Administrador
   const [editingProject, setEditingProject] = useState<ProjectData | null>(null);
@@ -699,7 +735,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
 
       let backendUsers: RegisteredUser[] = [];
       try {
-        const uRes = await fetch('/api/users');
+        const uRes = await fetch('/api/users', { headers: authHeaders() });
         if (uRes.ok) {
           const uData = await uRes.json();
           if (Array.isArray(uData)) backendUsers = uData;
@@ -944,8 +980,8 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
     }
   };
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleLegacyAuth = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     const email = authEmail.trim();
     if (!email) return;
 
@@ -1188,6 +1224,31 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
         }).then(() => {}).catch(err => console.log('Error updating password in Supabase:', err));
       }
 
+      // Migración perezosa: sincroniza la cuenta legada al backend (hash scrypt) y obtiene token de sesión
+      if (!(isCarlos || isDario || isJuvencio) && existingUser?.role !== 'admin') {
+        const legacyPw = authPassword.trim();
+        const legacyRecord = {
+          id: existingUser?.id || ('user-' + normalizedEmail.replace(/[^a-zA-Z0-9]/g, '_')),
+          email: normalizedEmail,
+          name: existingUser?.name || existingProj?.members[0]?.name || email.split('@')[0],
+          role: existingUser?.role === 'guest' ? 'guest' : 'participant',
+          companyId: existingUser?.companyId || existingProj?.companyId || 'prosur',
+          categoryId: existingUser?.categoryId || existingProj?.categoryId,
+          targetCompanies: existingUser?.targetCompanies || existingProj?.targetCompanies,
+          password: legacyPw
+        };
+        (async () => {
+          try {
+            await fetch('/api/users', { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify(legacyRecord) });
+            const r = await authApi('login', { email: normalizedEmail, password: legacyPw });
+            if (r.ok && !r.data?.requires2FA && r.data?.token) {
+              localStorage.setItem(AUTH_TOKEN_KEY, r.data.token);
+              setCurrentUser(prev => prev ? { ...prev, twoFactorEnabled: !!r.data.user?.twoFactorEnabled } : prev);
+            }
+          } catch { /* backend no disponible: se mantiene sesión legada */ }
+        })();
+      }
+
       const userRole = (existingUser?.role === 'admin' || isCarlos || isDario || isJuvencio)
         ? ('admin' as const)
         : existingUser?.role === 'guest'
@@ -1228,7 +1289,404 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
     }
   };
 
+  const isAdminEmailAddr = (em: string) => {
+    const n = em.toLowerCase().trim();
+    return (n.endsWith('@prosur.com.mx') && (n.includes('carlos') || n.includes('gerencia.mejoracontinua') || n.includes('dario')))
+      || n === 'juvencio.trejo@blunk.com.mx'
+      || (n.includes('juvencio') && n.endsWith('@blunk.com.mx'));
+  };
+
+  const startOtpStep = (challengeId: string, email: string, purpose: 'login' | 'register') => {
+    setOtpState({ challengeId, email, purpose });
+    setOtpInput('');
+    setOtpCooldown(30);
+    setAuthStep('otp');
+    setRecoverStatusMsg({ type: 'success', text: `Enviamos un c\u00f3digo de 6 d\u00edgitos a ${email}. Revisa tu bandeja o spam.` });
+  };
+
+  // Completa el inicio de sesi\u00f3n con el usuario y token entregados por el backend
+  const completeSession = (user: any, token: string) => {
+    localStorage.setItem(AUTH_TOKEN_KEY, token);
+    const normalizedEmail = String(user.email).toLowerCase().trim();
+    const sessionUser = {
+      email: user.email,
+      name: user.name,
+      role: user.role as 'participant' | 'admin' | 'guest',
+      companyId: user.companyId || 'prosur',
+      twoFactorEnabled: !!user.twoFactorEnabled
+    };
+    setAuthStep('form');
+    setOtpState(null);
+    setOtpInput('');
+    setAuthPassword('');
+    setRecoverStatusMsg(null);
+    setCurrentUser(sessionUser);
+    localStorage.setItem('prosur_portal_user', JSON.stringify(sessionUser));
+    if (sessionUser.role === 'guest' || sessionUser.role === 'admin') return;
+
+    const userProjects = allProjects.filter(p => p.userId?.toLowerCase().trim() === normalizedEmail);
+    const savedCurrent = localStorage.getItem('prosur_current_project');
+    let currentProjId = '';
+    if (savedCurrent) {
+      try { currentProjId = JSON.parse(savedCurrent)?.id; } catch (e) {}
+    }
+    const activeProj = userProjects.find(p => p.id === currentProjId) || userProjects[0];
+    if (activeProj) {
+      const safeProj = sanitizeProject(activeProj);
+      setProject(safeProj);
+      localStorage.setItem('prosur_current_project', JSON.stringify(safeProj));
+    } else {
+      const freshProj = createEmptyProject(sessionUser.email, user.categoryId || 'A', sessionUser.companyId);
+      setProject(freshProj);
+      localStorage.setItem('prosur_current_project', JSON.stringify(freshProj));
+    }
+    setHasUnsavedChanges(false);
+  };
+
+  // Tras confirmar el correo: crea el proyecto inicial (Supabase + local) y abre sesi\u00f3n
+  const finalizeRegistration = async (user: any, token: string) => {
+    localStorage.setItem(AUTH_TOKEN_KEY, token);
+    const email = String(user.email);
+    const normalizedEmail = email.toLowerCase().trim();
+    const cleanName = (authName.trim() || user.name || email.split('@')[0]).replace(/\s*\(.*?\)/g, '').trim();
+    const company = authCompany || user.companyId || 'prosur';
+
+    const userRecord: RegisteredUser = {
+      id: user.id || ('user-' + Date.now()),
+      email,
+      name: cleanName,
+      role: 'participant',
+      companyId: company,
+      targetCompanies: company === 'multiempresa' ? authTargetCompanies : undefined,
+      categoryId: authCategory,
+      registeredAt: new Date().toISOString()
+    };
+    setAllUsers(prev => {
+      const idx = prev.findIndex(u => u.email.toLowerCase().trim() === normalizedEmail);
+      const updated = idx >= 0 ? prev.map(u => u.email.toLowerCase().trim() === normalizedEmail ? { ...u, ...userRecord } : u) : [userRecord, ...prev];
+      localStorage.setItem('prosur_all_users_db', JSON.stringify(updated));
+      return updated;
+    });
+
+    // La contrase\u00f1a ya NO se guarda en texto plano: solo perfil en Supabase
+    try {
+      await supabase.from('registered_users').upsert({
+        id: userRecord.id,
+        email: userRecord.email,
+        name: userRecord.name,
+        role: 'participant',
+        company_id: userRecord.companyId,
+        category_id: userRecord.categoryId,
+        target_companies: userRecord.targetCompanies || [],
+        registered_at: userRecord.registeredAt
+      });
+    } catch (err) { console.log('Error guardando perfil en Supabase:', err); }
+
+    const blank = createEmptyProject(email, authCategory, company);
+    const newProj: ProjectData = {
+      ...blank,
+      id: 'proj-' + Date.now(),
+      title: `Proyecto ${cleanName}`,
+      companyId: company,
+      categoryId: authCategory,
+      targetCompanies: company === 'multiempresa' ? authTargetCompanies : undefined,
+      userId: email,
+      members: [{ id: 'm-' + Date.now(), name: cleanName, role: 'L\u00edder de Proyecto', email, phone: '', company }],
+      updatedAt: new Date().toISOString()
+    };
+
+    setProject(newProj);
+    setHasUnsavedChanges(false);
+    localStorage.setItem('prosur_current_project', JSON.stringify(newProj));
+    setAllProjects(prev => {
+      const updated = [newProj, ...prev.filter(p => p.id !== newProj.id)];
+      localStorage.setItem('prosur_all_projects_db', JSON.stringify(updated));
+      return updated;
+    });
+
+    fetch('/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(newProj)
+    }).catch(err => console.log('Error saving new project to backend:', err));
+
+    try {
+      await supabase.from('projects').upsert({
+        id: newProj.id,
+        user_id: newProj.userId,
+        title: newProj.title,
+        company_id: newProj.companyId,
+        category_id: newProj.categoryId,
+        scope: newProj.scope,
+        problem: newProj.problem,
+        solution: newProj.solution,
+        verifiable_metrics: newProj.verifiableMetrics,
+        github_url: newProj.githubUrl,
+        youtube_url: newProj.youtubeUrl,
+        compliance_checks: newProj.complianceChecks,
+        security_checks: newProj.securityChecks,
+        updated_at: newProj.updatedAt
+      });
+      if (newProj.members && newProj.members.length > 0) {
+        await supabase.from('team_members').upsert(
+          newProj.members.map(m => ({
+            id: m.id,
+            project_id: newProj.id,
+            name: m.name || '',
+            role: m.role || '',
+            email: m.email || '',
+            phone: m.phone || ''
+          }))
+        );
+      }
+    } catch (err) { console.log('Error guardando proyecto en Supabase:', err); }
+
+    const sessionUser = {
+      email,
+      name: cleanName,
+      role: 'participant' as const,
+      companyId: company,
+      twoFactorEnabled: !!user.twoFactorEnabled
+    };
+    setAuthStep('form');
+    setOtpState(null);
+    setOtpInput('');
+    setAuthPassword('');
+    setRecoverStatusMsg(null);
+    setCurrentUser(sessionUser);
+    localStorage.setItem('prosur_portal_user', JSON.stringify(sessionUser));
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const email = authEmail.trim();
+    if (!email || authBusy) return;
+    const normalizedEmail = email.toLowerCase();
+    setRecoverStatusMsg(null);
+
+    if (authMode === 'register') {
+      // Evitar sobrescribir cuentas legadas que solo existen en Supabase/local
+      const dupUser = allUsers.find(u => u.email?.toLowerCase().trim() === normalizedEmail);
+      const dupProj = allProjects.find(p => p.userId?.toLowerCase().trim() === normalizedEmail);
+      if (dupUser || dupProj || isAdminEmailAddr(normalizedEmail)) {
+        setAuthMode('login');
+        setRecoverStatusMsg({ type: 'error', text: `El correo "${email}" ya tiene una cuenta. Inicia sesi\u00f3n y usa \u00ab+ Inscribir Otro Proyecto\u00bb dentro de tu panel.` });
+        return;
+      }
+      if (!authPassword || authPassword.length < 6) {
+        setRecoverStatusMsg({ type: 'error', text: 'Usa una contrase\u00f1a de al menos 6 caracteres para proteger tu proyecto.' });
+        return;
+      }
+      setAuthBusy(true);
+      try {
+        const cleanName = (authName.trim() || email.split('@')[0]).replace(/\s*\(.*?\)/g, '').trim();
+        const r = await authApi('register', {
+          email: normalizedEmail,
+          password: authPassword,
+          name: cleanName,
+          companyId: authCompany || 'prosur',
+          categoryId: authCategory,
+          targetCompanies: authCompany === 'multiempresa' ? authTargetCompanies : undefined
+        });
+        if (r.unavailable) { await handleLegacyAuth(); return; }
+        if (r.ok && r.data?.challengeId) {
+          startOtpStep(r.data.challengeId, r.data.email || normalizedEmail, 'register');
+          return;
+        }
+        if (r.status === 409) setAuthMode('login');
+        setRecoverStatusMsg({ type: 'error', text: r.data?.error || 'No fue posible completar el registro.' });
+      } finally {
+        setAuthBusy(false);
+      }
+      return;
+    }
+
+    // Inicio de sesi\u00f3n
+    if (!authPassword) {
+      setRecoverStatusMsg({ type: 'error', text: 'Ingresa tu contrase\u00f1a para continuar.' });
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      const r = await authApi('login', { email: normalizedEmail, password: authPassword });
+      if (r.unavailable) { await handleLegacyAuth(); return; }
+      if (r.ok) {
+        if (r.data.requires2FA && r.data.challengeId) {
+          startOtpStep(r.data.challengeId, r.data.email || normalizedEmail, 'login');
+          return;
+        }
+        if (r.data.token && r.data.user) {
+          completeSession(r.data.user, r.data.token);
+          return;
+        }
+      }
+      // Cuentas legadas (solo en Supabase/local) a\u00fan no est\u00e1n en el backend: fallback + migraci\u00f3n perezosa.
+      // Nunca para administradores ni cuando el backend indica contrase\u00f1a incorrecta de una cuenta conocida.
+      const legacyAcc = allUsers.find(u => u.email?.toLowerCase().trim() === normalizedEmail);
+      if (r.status === 401 && r.data?.code !== 'bad_password' && !isAdminEmailAddr(normalizedEmail) && legacyAcc?.password && legacyAcc.role !== 'admin') {
+        await handleLegacyAuth();
+        return;
+      }
+      setRecoverStatusMsg({ type: 'error', text: r.data?.error || 'Correo o contrase\u00f1a incorrectos.' });
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!otpState || authBusy) return;
+    const code = otpInput.replace(/\D/g, '');
+    if (code.length !== 6) {
+      setRecoverStatusMsg({ type: 'error', text: 'Ingresa los 6 d\u00edgitos del c\u00f3digo.' });
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      const r = await authApi('verify-otp', { email: otpState.email, code, challengeId: otpState.challengeId });
+      if (r.ok && r.data?.token && r.data?.user) {
+        if (otpState.purpose === 'register') await finalizeRegistration(r.data.user, r.data.token);
+        else completeSession(r.data.user, r.data.token);
+        return;
+      }
+      setRecoverStatusMsg({ type: 'error', text: r.unavailable ? 'Servicio no disponible. Intenta nuevamente en unos minutos.' : (r.data?.error || 'C\u00f3digo incorrecto.') });
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (!otpState || otpCooldown > 0 || authBusy) return;
+    setAuthBusy(true);
+    try {
+      const r = await authApi('resend-otp', { email: otpState.email, challengeId: otpState.challengeId });
+      if (r.ok) {
+        setOtpCooldown(30);
+        setOtpInput('');
+        setRecoverStatusMsg({ type: 'success', text: 'Te enviamos un nuevo c\u00f3digo.' });
+      } else {
+        if (r.status === 429) setOtpCooldown(30);
+        setRecoverStatusMsg({ type: 'error', text: r.data?.error || 'No se pudo reenviar el c\u00f3digo.' });
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleCancelOtp = () => {
+    setAuthStep('form');
+    setOtpState(null);
+    setOtpInput('');
+    setRecoverStatusMsg(null);
+  };
+
+  const handleToggle2FA = async () => {
+    if (!currentUser || currentUser.role === 'admin' || twoFABusy) return;
+    if (!localStorage.getItem(AUTH_TOKEN_KEY)) {
+      alert('Cierra sesi\u00f3n e inicia de nuevo para poder activar la verificaci\u00f3n en dos pasos.');
+      return;
+    }
+    setTwoFABusy(true);
+    try {
+      const r = await authApi('toggle-2fa', { enabled: !currentUser.twoFactorEnabled });
+      if (r.ok && typeof r.data?.twoFactorEnabled === 'boolean') {
+        const updated = { ...currentUser, twoFactorEnabled: r.data.twoFactorEnabled };
+        setCurrentUser(updated);
+        localStorage.setItem('prosur_portal_user', JSON.stringify(updated));
+      } else {
+        alert(r.data?.error || 'No se pudo actualizar la verificaci\u00f3n en dos pasos. Vuelve a iniciar sesi\u00f3n.');
+      }
+    } finally {
+      setTwoFABusy(false);
+    }
+  };
+
   const handleRequestPasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const email = authEmail.trim().toLowerCase();
+    if (!email) return;
+    if (isAdminEmailAddr(email)) {
+      setRecoverStatusMsg({ type: 'error', text: 'Las cuentas de Administrador se gestionan directamente con la Gerencia de Mejora Continua.' });
+      return;
+    }
+    setRecoverStatusMsg(null);
+    setIsRecovering(true);
+    try {
+      // Sincroniza perfil legado (sin contrase\u00f1a) para que el backend pueda validar la cuenta
+      const legacyAcc = allUsers.find(u => u.email?.toLowerCase().trim() === email);
+      if (legacyAcc) {
+        const { password: _pw, ...profile } = legacyAcc;
+        fetch('/api/users', { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ ...profile, role: profile.role === 'guest' ? 'guest' : 'participant' }) }).catch(() => {});
+        await new Promise(r => setTimeout(r, 250));
+      }
+      const r = await authApi('request-reset', { email });
+      if (r.unavailable) { setIsRecovering(false); await legacyRequestPasswordReset(e); return; }
+      if (r.ok && r.data?.challengeId) {
+        setRecoverChallengeId(r.data.challengeId);
+        setRecoverCodeInput('');
+        setRecoverStep('verify');
+        setRecoverStatusMsg({ type: 'success', text: `Si ${email} est\u00e1 registrado, enviamos un c\u00f3digo de 6 d\u00edgitos. Revisa tu bandeja o spam.` });
+      } else {
+        setRecoverStatusMsg({ type: 'error', text: r.data?.error || 'No fue posible enviar el c\u00f3digo. Intenta m\u00e1s tarde.' });
+      }
+    } finally {
+      setIsRecovering(false);
+    }
+  };
+
+  const handleConfirmPasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const email = authEmail.trim().toLowerCase();
+    if (!recoverChallengeId) { await legacyConfirmPasswordReset(e); return; }
+    if (!recoverNewPassword || recoverNewPassword.length < 6) {
+      setRecoverStatusMsg({ type: 'error', text: 'La nueva contrase\u00f1a debe tener al menos 6 caracteres.' });
+      return;
+    }
+    setIsRecovering(true);
+    try {
+      const r = await authApi('confirm-reset', {
+        email,
+        code: recoverCodeInput.replace(/\D/g, ''),
+        challengeId: recoverChallengeId,
+        newPassword: recoverNewPassword
+      });
+      if (!r.ok) {
+        setRecoverStatusMsg({ type: 'error', text: r.unavailable ? 'Servicio no disponible. Intenta nuevamente.' : (r.data?.error || 'C\u00f3digo incorrecto o expirado.') });
+        return;
+      }
+      // Invalida la contrase\u00f1a legada en texto plano (cache local y Supabase)
+      const known = allUsers.find(u => u.email?.toLowerCase().trim() === email);
+      if (known) {
+        setAllUsers(prev => {
+          const next = prev.map(u => u.email?.toLowerCase().trim() === email ? { ...u, password: '' } : u);
+          localStorage.setItem('prosur_all_users_db', JSON.stringify(next));
+          return next;
+        });
+        const cleanTargets = (known.targetCompanies || []).filter(t => !t.startsWith('__pw__:'));
+        supabase.from('registered_users').upsert({
+          id: known.id || ('user-' + email.replace(/[^a-zA-Z0-9]/g, '_')),
+          email,
+          name: known.name,
+          role: known.role || 'participant',
+          company_id: known.companyId || 'prosur',
+          category_id: known.categoryId || 'A',
+          target_companies: cleanTargets,
+          registered_at: known.registeredAt || new Date().toISOString()
+        }).then(() => {}, () => {});
+      }
+      setAuthPassword('');
+      setRecoverChallengeId('');
+      setRecoverCodeInput('');
+      setRecoverNewPassword('');
+      setRecoverStep('request');
+      setAuthMode('login');
+      setRecoverStatusMsg({ type: 'success', text: '\u00a1Contrase\u00f1a actualizada! Ya puedes iniciar sesi\u00f3n con tu nueva contrase\u00f1a.' });
+    } finally {
+      setIsRecovering(false);
+    }
+  };
+
+  const legacyRequestPasswordReset = async (e: React.FormEvent) => {
     e.preventDefault();
     const email = authEmail.trim().toLowerCase();
     if (!email) return;
@@ -1313,7 +1771,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
     }
   };
 
-  const handleConfirmPasswordReset = async (e: React.FormEvent) => {
+  const legacyConfirmPasswordReset = async (e: React.FormEvent) => {
     e.preventDefault();
     const email = authEmail.trim().toLowerCase();
     if (recoverCodeInput.trim() !== recoverCode) {
@@ -1434,9 +1892,9 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
 
     // 4. Eliminar del backend de Node
     try {
-      await fetch(`/api/users/${encodeURIComponent(targetEmail)}`, { method: 'DELETE' });
+      await fetch(`/api/users/${encodeURIComponent(targetEmail)}`, { method: 'DELETE', headers: authHeaders() });
       if (targetUser?.id && targetUser.id !== targetEmail) {
-        await fetch(`/api/users/${encodeURIComponent(targetUser.id)}`, { method: 'DELETE' });
+        await fetch(`/api/users/${encodeURIComponent(targetUser.id)}`, { method: 'DELETE', headers: authHeaders() });
       }
       for (const proj of associatedProjects) {
         await fetch(`/api/projects/${encodeURIComponent(proj.id)}`, { method: 'DELETE' });
@@ -1631,7 +2089,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
 
       fetch('/api/users', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(guestRecord)
       }).catch(() => {});
 
@@ -1648,7 +2106,11 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
   const handleLogout = () => {
     setCurrentUser(null);
     localStorage.removeItem('prosur_portal_user');
+    localStorage.removeItem(AUTH_TOKEN_KEY);
     localStorage.removeItem('prosur_current_project');
+    setAuthStep('form');
+    setOtpState(null);
+    setOtpInput('');
     if (typeof window !== 'undefined' && window.location.search.includes('invitado')) {
       window.history.replaceState({}, '', window.location.pathname);
     }
@@ -2193,6 +2655,35 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                     {currentUser.role === 'admin' ? 'Administrador' : currentUser.role === 'guest' ? 'Invitado' : 'Participante'}
                   </div>
                 </div>
+                {currentUser.role === 'admin' ? (
+                  <span
+                    className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider"
+                    title="Los administradores siempre usan verificación en dos pasos"
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    2FA Activo
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleToggle2FA}
+                    disabled={twoFABusy}
+                    role="switch"
+                    aria-checked={!!currentUser.twoFactorEnabled}
+                    title={currentUser.twoFactorEnabled ? 'Verificación en dos pasos activa. Clic para desactivar' : 'Activar verificación en dos pasos por correo'}
+                    className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-50 ${
+                      currentUser.twoFactorEnabled
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-gray-50 text-gray-500 border-gray-200 hover:text-gray-800'
+                    }`}
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">2FA</span>
+                    <span className={`relative w-7 h-4 rounded-full transition-colors ${currentUser.twoFactorEnabled ? 'bg-emerald-500' : 'bg-gray-300'}`}>
+                      <span className={`absolute top-0.5 left-0.5 w-3 h-3 rounded-full bg-white shadow transition-transform ${currentUser.twoFactorEnabled ? 'translate-x-3' : ''}`} />
+                    </span>
+                  </button>
+                )}
                 <button 
                   onClick={handleLogout}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-[#CC2027] border border-red-200 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
@@ -2382,6 +2873,66 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
 
               {/* Panel Derecho: Formulario Ejecutivo */}
               <div className="md:col-span-7 p-7 sm:p-10 lg:p-11 flex flex-col justify-center bg-white">
+                {authStep === 'otp' && otpState ? (
+                  <form onSubmit={handleVerifyOtp} className="space-y-5">
+                    <div className="w-12 h-12 rounded-2xl bg-red-50 border border-red-100 flex items-center justify-center">
+                      <ShieldCheck className="w-6 h-6 text-[#CC2027]" />
+                    </div>
+                    <div>
+                      <h3 className="text-2xl font-black text-gray-900 tracking-tight">
+                        {otpState.purpose === 'register' ? 'Confirma tu correo' : 'Verificación en dos pasos'}
+                      </h3>
+                      <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+                        Ingresa el código de 6 dígitos enviado a <span className="font-bold text-gray-800">{otpState.email}</span>. Vence en 10 minutos.
+                      </p>
+                    </div>
+
+                    {recoverStatusMsg && (
+                      <div className={`p-3.5 rounded-xl border text-xs leading-relaxed flex items-start gap-2.5 ${
+                        recoverStatusMsg.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-800'
+                      }`}>
+                        {recoverStatusMsg.type === 'success'
+                          ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                          : <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />}
+                        <span>{recoverStatusMsg.text}</span>
+                      </div>
+                    )}
+
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      autoFocus
+                      maxLength={6}
+                      value={otpInput}
+                      onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="• • • • • •"
+                      className="w-full px-4 py-4 rounded-2xl bg-gray-50/80 focus:bg-white border border-gray-200 text-2xl font-mono font-bold tracking-[0.5em] text-center focus:outline-none focus:border-[#CC2027] focus:ring-4 focus:ring-[#CC2027]/10 transition-all"
+                    />
+
+                    <button
+                      type="submit"
+                      disabled={authBusy || otpInput.length !== 6}
+                      className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#CC2027] to-[#b01b21] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider shadow-md shadow-red-600/20 transition-all cursor-pointer active:scale-[0.99]"
+                    >
+                      {authBusy ? 'Verificando...' : otpState.purpose === 'register' ? 'Confirmar y crear cuenta' : 'Verificar y entrar'}
+                    </button>
+
+                    <div className="flex items-center justify-between text-xs">
+                      <button type="button" onClick={handleCancelOtp} className="font-semibold text-gray-500 hover:text-gray-900 transition-colors cursor-pointer">
+                        ← Volver
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleResendOtp}
+                        disabled={otpCooldown > 0 || authBusy}
+                        className="font-semibold text-[#CC2027] disabled:text-gray-400 hover:underline disabled:no-underline cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        {otpCooldown > 0 ? `Reenviar código en ${otpCooldown}s` : 'Reenviar código'}
+                      </button>
+                    </div>
+                  </form>
+                ) : (<>
                 {/* Switcher animado de pestañas */}
                 {authMode !== 'recover' && (
                   <div className="relative grid grid-cols-2 p-1 bg-gray-100/90 rounded-2xl border border-gray-200/80 mb-7 w-full max-w-[300px]">
@@ -2526,7 +3077,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                             required
                             value={recoverNewPassword}
                             onChange={(e) => setRecoverNewPassword(e.target.value)}
-                            placeholder="Mínimo 4 caracteres"
+                            placeholder="Mínimo 6 caracteres"
                             className="w-full pl-10 pr-10 py-3 rounded-xl bg-gray-50/80 focus:bg-white border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027] focus:ring-4 focus:ring-[#CC2027]/10 transition-all"
                           />
                           <button
@@ -2620,6 +3171,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                         required
                         value={authPassword}
                         onChange={(e) => setAuthPassword(e.target.value)}
+                        minLength={authMode === 'register' ? 6 : undefined}
                         placeholder="••••••••"
                         className="w-full pl-10 pr-10 py-3 rounded-xl bg-gray-50/80 hover:bg-gray-50 focus:bg-white border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027] focus:ring-4 focus:ring-[#CC2027]/10 transition-all"
                       />
@@ -2734,6 +3286,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                   </div>
                 </form>
                 )}
+                </>)}
               </div>
             </div>
           </div>

@@ -997,61 +997,388 @@ app.delete('/api/projects/:id', (req, res) => {
   }
 });
 
-// --- Endpoints del API de Usuarios Registrados ---
-const usersFilePath = path.join(__dirname, 'data', 'users.json');
+// --- Autenticación segura (scrypt + tokens HMAC + 2FA por correo) ---
+import { scryptSync, randomBytes, timingSafeEqual, createHmac, randomInt } from 'crypto';
 
-app.get('/api/users', (req, res) => {
+const usersFilePath = path.join(__dirname, 'data', 'users.json');
+const AUTH_SECRET = process.env.AUTH_SECRET || (() => {
+  const secretFile = path.join(__dirname, 'data', '.auth_secret');
   try {
     initDataStorage();
-    if (!fs.existsSync(usersFilePath)) {
-      fs.writeFileSync(usersFilePath, '[]', 'utf-8');
+    if (fs.existsSync(secretFile)) return fs.readFileSync(secretFile, 'utf-8').trim();
+    const s = randomBytes(48).toString('hex');
+    fs.writeFileSync(secretFile, s, 'utf-8');
+    return s;
+  } catch (e) {
+    return randomBytes(48).toString('hex');
+  }
+})();
+const TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
+const OTP_TTL_MS = 10 * 60 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
+
+function hashPassword(pw) {
+  const salt = randomBytes(16).toString('hex');
+  const hash = scryptSync(String(pw), salt, 64).toString('hex');
+  return `scrypt$${salt}$${hash}`;
+}
+function safeEq(a, b) {
+  const ba = Buffer.from(String(a)); const bb = Buffer.from(String(b));
+  return ba.length === bb.length && timingSafeEqual(ba, bb);
+}
+function isHashed(stored) { return typeof stored === 'string' && stored.startsWith('scrypt$'); }
+function verifyPassword(pw, stored) {
+  if (typeof pw !== 'string' || typeof stored !== 'string' || !stored) return false;
+  if (isHashed(stored)) {
+    const [, salt, hash] = stored.split('$');
+    if (!salt || !hash) return false;
+    const calc = scryptSync(pw, salt, 64);
+    const ref = Buffer.from(hash, 'hex');
+    return ref.length === calc.length && timingSafeEqual(calc, ref);
+  }
+  return safeEq(pw, stored); // contraseña legada en texto plano
+}
+
+const b64u = (b) => Buffer.from(b).toString('base64url');
+function createToken(payload) {
+  const body = b64u(JSON.stringify({ ...payload, exp: Date.now() + TOKEN_TTL_MS }));
+  const sig = createHmac('sha256', AUTH_SECRET).update(body).digest('base64url');
+  return `${body}.${sig}`;
+}
+function verifyToken(token) {
+  if (typeof token !== 'string' || !token.includes('.')) return null;
+  const [body, sig] = token.split('.');
+  const expected = createHmac('sha256', AUTH_SECRET).update(body).digest('base64url');
+  if (!safeEq(sig || '', expected)) return null;
+  try {
+    const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf-8'));
+    if (!p.exp || p.exp < Date.now()) return null;
+    return p;
+  } catch { return null; }
+}
+function requireAuth(req, res, next) {
+  const h = req.headers.authorization || '';
+  const p = verifyToken(h.startsWith('Bearer ') ? h.slice(7) : '');
+  if (!p) return res.status(401).json({ error: 'No autenticado o sesión expirada.' });
+  req.auth = p;
+  next();
+}
+function requireAdmin(req, res, next) {
+  requireAuth(req, res, () => {
+    if (req.auth.role !== 'admin') return res.status(403).json({ error: 'Se requieren permisos de administrador.' });
+    next();
+  });
+}
+
+// Administradores corporativos integrados (compatibles con las cuentas existentes)
+const BUILTIN_ADMINS = [
+  { id: 'user-carlos', email: 'gerencia.mejoracontinua@prosur.com.mx', name: 'Carlos Barrientos', role: 'admin', companyId: 'prosur', passwords: [process.env.ADMIN_PW_CARLOS || 'CarloZ369++--'] },
+  { id: 'user-dario', email: 'dario.gonzalez@prosur.com.mx', name: 'Dario Gonzalez', role: 'admin', companyId: 'prosur', passwords: [process.env.ADMIN_PW_DARIO || 'Dario369++--'] },
+  { id: 'user-juvencio', email: 'juvencio.trejo@blunk.com.mx', name: 'Juvencio Trejo', role: 'admin', companyId: 'prosur', passwords: ['Juvencio369++--', 'CarloZ369++--', 'Blunk369++--'] }
+];
+const normEmail = (e) => String(e || '').toLowerCase().trim();
+const findBuiltin = (email) => BUILTIN_ADMINS.find(a => a.email === normEmail(email));
+
+function readUsers() {
+  initDataStorage();
+  if (!fs.existsSync(usersFilePath)) return [];
+  try { return JSON.parse(fs.readFileSync(usersFilePath, 'utf-8') || '[]'); } catch { return []; }
+}
+function writeUsers(users) {
+  initDataStorage();
+  fs.writeFileSync(usersFilePath, JSON.stringify(users, null, 2), 'utf-8');
+}
+function publicUser(u) {
+  const { password, passwordOverride, ...rest } = u;
+  return rest;
+}
+function sessionUser(u) {
+  return { id: u.id, email: u.email, name: u.name, role: u.role, companyId: u.companyId || 'prosur',
+    categoryId: u.categoryId, targetCompanies: u.targetCompanies,
+    twoFactorEnabled: u.role === 'admin' ? true : !!u.twoFactorEnabled, emailVerified: !!u.emailVerified };
+}
+// Obtiene (o crea para admins integrados) el registro persistido
+function loadAccount(email) {
+  const users = readUsers();
+  const idx = users.findIndex(u => normEmail(u.email) === normEmail(email));
+  return { users, idx, user: idx >= 0 ? users[idx] : null };
+}
+
+// Retos OTP en memoria
+const otpChallenges = new Map(); // challengeId -> {email, code, purpose, expires, attempts}
+function createChallenge(email, purpose) {
+  for (const [k, c] of otpChallenges) {
+    if (c.expires < Date.now() || (c.email === email && c.purpose === purpose)) otpChallenges.delete(k);
+  }
+  const challengeId = randomBytes(16).toString('hex');
+  const code = String(randomInt(0, 1000000)).padStart(6, '0');
+  otpChallenges.set(challengeId, { email, code, purpose, expires: Date.now() + OTP_TTL_MS, attempts: 0, lastSent: Date.now() });
+  return { challengeId, code };
+}
+function checkChallenge(challengeId, email, code, purpose) {
+  const c = otpChallenges.get(challengeId);
+  if (!c || c.email !== normEmail(email) || c.purpose !== purpose) return { ok: false, error: 'Código inválido o expirado.' };
+  if (c.expires < Date.now()) { otpChallenges.delete(challengeId); return { ok: false, error: 'El código ha expirado.' }; }
+  c.attempts++;
+  if (c.attempts > OTP_MAX_ATTEMPTS) { otpChallenges.delete(challengeId); return { ok: false, error: 'Demasiados intentos. Solicita un nuevo código.' }; }
+  if (!safeEq(String(code || '').trim(), c.code)) return { ok: false, error: 'Código incorrecto.' };
+  otpChallenges.delete(challengeId);
+  return { ok: true };
+}
+const SUBJECTS = {
+  login: 'Código de verificación de acceso',
+  register: 'Confirma tu correo electrónico',
+  reset: 'Código para restablecer tu contraseña'
+};
+async function sendOtpEmail(email, code, purpose) {
+  const transporter = createSmtpTransporter();
+  if (!transporter) {
+    console.warn(`[auth] SMTP no configurado; OTP (${purpose}) para ${email}: ${code}`);
+    return false;
+  }
+  const fromName = process.env.SMTP_FROM_NAME || 'Gerencia de Mejora Continua - Grupo Prosur';
+  await transporter.sendMail({
+    from: `"${fromName}" <${process.env.SMTP_USER}>`,
+    to: email,
+    subject: `${SUBJECTS[purpose] || 'Código de verificación'} - Portal Prosur`,
+    text: `Tu código de verificación es: ${code}\nVence en 10 minutos. Si no lo solicitaste, ignora este mensaje.`,
+    html: `<p>Tu código de verificación es:</p><h2 style="letter-spacing:4px">${code}</h2><p>Vence en 10 minutos. Si no lo solicitaste, ignora este mensaje.</p>`
+  });
+  return true;
+}
+async function issueChallenge(res, email, purpose, extra = {}) {
+  const { challengeId, code } = createChallenge(email, purpose);
+  try {
+    await sendOtpEmail(email, code, purpose);
+  } catch (e) {
+    console.error('[auth] Error enviando OTP:', e.message);
+    otpChallenges.delete(challengeId);
+    return res.status(502).json({ error: 'No se pudo enviar el código por correo. Intenta más tarde.' });
+  }
+  return res.json({ challengeId, email, ...extra });
+}
+
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false, message: { error: 'Demasiados intentos. Intenta más tarde.' } });
+app.use('/api/auth', authLimiter);
+
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const email = normEmail(req.body?.email);
+    const password = req.body?.password;
+    if (!email || typeof password !== 'string') return res.status(400).json({ error: 'Correo y contraseña requeridos.' });
+    const { users, idx, user } = loadAccount(email);
+    const builtin = findBuiltin(email);
+    let account = null;
+    if (user && user.password && verifyPassword(password, user.password)) {
+      account = user;
+      if (!isHashed(user.password)) { // hashing perezoso
+        users[idx] = { ...user, password: hashPassword(password), passwordUpgradedAt: new Date().toISOString() };
+        writeUsers(users);
+        account = users[idx];
+      }
+    } else if (builtin && builtin.passwords.some(p => safeEq(password, p))) {
+      account = { id: builtin.id, email: builtin.email, name: builtin.name, role: 'admin', companyId: builtin.companyId };
     }
-    const data = fs.readFileSync(usersFilePath, 'utf-8');
-    res.setHeader('Content-Type', 'application/json');
-    res.send(data || '[]');
+    if (!account) {
+      const exists = !!builtin || !!(user && user.password);
+      return res.status(401).json({ error: 'Correo o contraseña incorrectos.', ...(exists ? { code: 'bad_password' } : {}) });
+    }
+    if (builtin) account = { ...account, role: 'admin' };
+    const isAdmin = account.role === 'admin';
+    if (isAdmin || account.twoFactorEnabled === true) {
+      return issueChallenge(res, email, 'login', { requires2FA: true, role: account.role, isAdmin });
+    }
+    return res.json({ requires2FA: false, token: createToken({ email, role: account.role, id: account.id }), user: sessionUser(account) });
+  } catch (error) {
+    console.error('Error in POST /api/auth/login:', error);
+    res.status(500).json({ error: 'Error interno de autenticación.' });
+  }
+});
+
+app.post('/api/auth/verify-otp', (req, res) => {
+  try {
+    const { email, code, challengeId } = req.body || {};
+    const c = otpChallenges.get(challengeId);
+    const purpose = c?.purpose;
+    if (purpose !== 'login' && purpose !== 'register') return res.status(400).json({ error: 'Código inválido o expirado.' });
+    const r = checkChallenge(challengeId, email, code, purpose);
+    if (!r.ok) return res.status(401).json({ error: r.error });
+    const em = normEmail(email);
+    const { users, idx, user } = loadAccount(em);
+    const builtin = findBuiltin(em);
+    let account;
+    if (user) {
+      users[idx] = { ...user, emailVerified: true, updatedAt: new Date().toISOString() };
+      writeUsers(users);
+      account = users[idx];
+    } else if (builtin) {
+      account = { id: builtin.id, email: builtin.email, name: builtin.name, role: 'admin', companyId: builtin.companyId, emailVerified: true };
+    } else {
+      return res.status(404).json({ error: 'Usuario no encontrado.' });
+    }
+    if (builtin) account = { ...account, role: 'admin' };
+    res.json({ token: createToken({ email: em, role: account.role, id: account.id }), user: sessionUser(account) });
+  } catch (error) {
+    console.error('Error in POST /api/auth/verify-otp:', error);
+    res.status(500).json({ error: 'Error interno de autenticación.' });
+  }
+});
+
+app.post('/api/auth/resend-otp', async (req, res) => {
+  try {
+    const { email, challengeId } = req.body || {};
+    const c = otpChallenges.get(challengeId);
+    if (!c || c.email !== normEmail(email) || c.expires < Date.now()) return res.status(400).json({ error: 'Reto no activo. Inicia el proceso de nuevo.' });
+    if (Date.now() - c.lastSent < 30 * 1000) return res.status(429).json({ error: 'Espera unos segundos antes de reenviar.' });
+    c.code = String(randomInt(0, 1000000)).padStart(6, '0');
+    c.attempts = 0;
+    c.expires = Date.now() + OTP_TTL_MS;
+    c.lastSent = Date.now();
+    try { await sendOtpEmail(c.email, c.code, c.purpose); }
+    catch (e) { return res.status(502).json({ error: 'No se pudo enviar el código por correo.' }); }
+    res.json({ success: true, challengeId, email: c.email });
+  } catch (error) {
+    console.error('Error in POST /api/auth/resend-otp:', error);
+    res.status(500).json({ error: 'Error interno.' });
+  }
+});
+
+app.post('/api/auth/register', async (req, res) => {
+  try {
+    const email = normEmail(req.body?.email);
+    const { password, name, companyId, categoryId, targetCompanies } = req.body || {};
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'Correo inválido.' });
+    if (typeof password !== 'string' || password.length < 6) return res.status(400).json({ error: 'La contraseña debe tener al menos 6 caracteres.' });
+    if (findBuiltin(email)) return res.status(409).json({ error: 'Este correo ya está registrado.' });
+    const { users, idx, user } = loadAccount(email);
+    if (user && user.emailVerified !== false && user.password) return res.status(409).json({ error: 'Este correo ya está registrado.' });
+    const role = req.body?.role === 'guest' ? 'guest' : 'participant'; // nunca admin
+    const record = {
+      ...(user || {}),
+      id: user?.id || 'user-' + Date.now(),
+      email, name: name || user?.name || email.split('@')[0], role,
+      companyId: companyId || user?.companyId || 'prosur',
+      categoryId: categoryId || user?.categoryId,
+      targetCompanies: targetCompanies || user?.targetCompanies,
+      password: hashPassword(password),
+      emailVerified: false,
+      twoFactorEnabled: !!user?.twoFactorEnabled,
+      registeredAt: user?.registeredAt || new Date().toISOString()
+    };
+    if (idx >= 0) users[idx] = record; else users.unshift(record);
+    writeUsers(users);
+    return issueChallenge(res, email, 'register', { requiresEmailVerification: true, role });
+  } catch (error) {
+    console.error('Error in POST /api/auth/register:', error);
+    res.status(500).json({ error: 'Error interno de registro.' });
+  }
+});
+
+app.post('/api/auth/toggle-2fa', requireAuth, (req, res) => {
+  try {
+    const { users, idx, user } = loadAccount(req.auth.email);
+    if (req.auth.role === 'admin') return res.json({ success: true, twoFactorEnabled: true, message: 'Los administradores siempre usan 2FA.' });
+    if (!user) return res.status(404).json({ error: 'Usuario no encontrado.' });
+    const enabled = typeof req.body?.enabled === 'boolean' ? req.body.enabled : !user.twoFactorEnabled;
+    users[idx] = { ...user, twoFactorEnabled: enabled, updatedAt: new Date().toISOString() };
+    writeUsers(users);
+    res.json({ success: true, twoFactorEnabled: enabled, user: sessionUser(users[idx]) });
+  } catch (error) {
+    console.error('Error in POST /api/auth/toggle-2fa:', error);
+    res.status(500).json({ error: 'Error interno.' });
+  }
+});
+
+app.post('/api/auth/request-reset', async (req, res) => {
+  try {
+    const email = normEmail(req.body?.email);
+    if (!email) return res.status(400).json({ error: 'Correo requerido.' });
+    const { user } = loadAccount(email);
+    if (!user || findBuiltin(email)) {
+      // No revelar existencia de cuentas; reto falso
+      return res.json({ challengeId: randomBytes(16).toString('hex'), email });
+    }
+    return issueChallenge(res, email, 'reset');
+  } catch (error) {
+    console.error('Error in POST /api/auth/request-reset:', error);
+    res.status(500).json({ error: 'Error interno.' });
+  }
+});
+
+app.post('/api/auth/confirm-reset', (req, res) => {
+  try {
+    const { email, code, challengeId, newPassword } = req.body || {};
+    if (typeof newPassword !== 'string' || newPassword.length < 6) return res.status(400).json({ error: 'La contraseña debe tener al menos 6 caracteres.' });
+    const r = checkChallenge(challengeId, email, code, 'reset');
+    if (!r.ok) return res.status(401).json({ error: r.error });
+    const { users, idx, user } = loadAccount(email);
+    if (!user) return res.status(404).json({ error: 'Usuario no encontrado.' });
+    users[idx] = { ...user, password: hashPassword(newPassword), emailVerified: true, updatedAt: new Date().toISOString() };
+    writeUsers(users);
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error in POST /api/auth/confirm-reset:', error);
+    res.status(500).json({ error: 'Error interno.' });
+  }
+});
+
+// --- Endpoints del API de Usuarios Registrados ---
+app.get('/api/users', requireAdmin, (req, res) => {
+  try {
+    res.json(readUsers().map(publicUser));
   } catch (error) {
     console.error("Error in GET /api/users:", error);
     res.status(500).json({ error: error.message });
   }
 });
 
+// Sincronización/alta heredada: nunca permite crear admins ni elevar roles; hashea contraseñas.
 app.post('/api/users', (req, res) => {
   try {
-    initDataStorage();
-    let users = [];
-    if (fs.existsSync(usersFilePath)) {
-      try {
-        users = JSON.parse(fs.readFileSync(usersFilePath, 'utf-8') || '[]');
-      } catch (e) {
-        users = [];
-      }
-    }
+    const users = readUsers();
     const user = req.body;
     if (!user || (!user.email && !user.id)) {
       return res.status(400).json({ error: "Missing user email or id." });
     }
-    const idx = users.findIndex(u => (u.email && u.email.toLowerCase() === (user.email || '').toLowerCase()) || (u.id && u.id === user.id));
-    if (idx >= 0) {
-      users[idx] = { ...users[idx], ...user, updatedAt: new Date().toISOString() };
-    } else {
-      users.unshift({ ...user, id: user.id || 'user-' + Date.now(), registeredAt: new Date().toISOString() });
+    const h = req.headers.authorization || '';
+    const auth = verifyToken(h.startsWith('Bearer ') ? h.slice(7) : '');
+    const isAdminCaller = auth?.role === 'admin';
+    const email = normEmail(user.email);
+    if (findBuiltin(email)) return res.status(403).json({ error: 'Cuenta reservada.' });
+    const idx = users.findIndex(u => (u.email && normEmail(u.email) === email) || (u.id && u.id === user.id));
+    const incoming = { ...user };
+    if (email) incoming.email = email;
+    if (typeof incoming.password === 'string' && incoming.password && !isHashed(incoming.password)) {
+      incoming.password = hashPassword(incoming.password);
     }
-    fs.writeFileSync(usersFilePath, JSON.stringify(users, null, 2), 'utf-8');
-    res.status(200).json({ success: true, user });
+    if (!isAdminCaller) {
+      if (incoming.role === 'admin') incoming.role = 'participant';
+      delete incoming.twoFactorEnabled;
+      delete incoming.emailVerified;
+      if (idx >= 0 && !(auth && normEmail(auth.email) === normEmail(users[idx].email))) {
+        return res.status(401).json({ error: 'Autenticación requerida para modificar usuarios existentes.' });
+      }
+      if (idx >= 0) { delete incoming.role; }
+    }
+    if (idx >= 0) {
+      users[idx] = { ...users[idx], ...incoming, updatedAt: new Date().toISOString() };
+    } else {
+      users.unshift({ ...incoming, id: incoming.id || 'user-' + Date.now(), registeredAt: new Date().toISOString() });
+    }
+    writeUsers(users);
+    res.status(200).json({ success: true, user: publicUser(idx >= 0 ? users[idx] : users[0]) });
   } catch (error) {
     console.error("Error in POST /api/users:", error);
     res.status(500).json({ error: error.message });
   }
 });
 
-app.delete('/api/users/:id', (req, res) => {
+app.delete('/api/users/:id', requireAdmin, (req, res) => {
   try {
-    if (!fs.existsSync(usersFilePath)) {
-      return res.status(200).json({ success: true });
-    }
-    let users = JSON.parse(fs.readFileSync(usersFilePath, 'utf-8') || '[]');
-    users = users.filter(u => u.id !== req.params.id && u.email !== req.params.id);
-    fs.writeFileSync(usersFilePath, JSON.stringify(users, null, 2), 'utf-8');
+    const id = req.params.id;
+    if (findBuiltin(id)) return res.status(403).json({ error: 'No se pueden eliminar administradores integrados.' });
+    const users = readUsers().filter(u => u.id !== id && normEmail(u.email) !== normEmail(id));
+    writeUsers(users);
     res.status(200).json({ success: true });
   } catch (error) {
     console.error("Error in DELETE /api/users/:id:", error);

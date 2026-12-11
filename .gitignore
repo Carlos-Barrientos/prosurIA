@@ -38,3 +38,5 @@ Thumbs.db
 # Runtime data storage
 backend/data/*.json
 
+
+backend/data/.auth_secret
