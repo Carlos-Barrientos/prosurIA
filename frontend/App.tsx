@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Search, ChevronUp, BookOpen, Terminal, CheckCircle2, Play, ArrowLeft, Layout, ShieldAlert, Cpu, Database, Network, Key, Code, Boxes, Activity, Eye, RefreshCw, FileJson, Rocket, Globe, MessageCircle, Menu, X, Users, Calendar, Award, Trophy, Sparkles } from 'lucide-react';
+import { Search, ChevronUp, ChevronRight, BookOpen, Terminal, CheckCircle2, Play, ArrowLeft, Layout, ShieldAlert, ShieldCheck, Lock, Cpu, Database, Network, Key, Code, Boxes, Activity, Eye, RefreshCw, FileJson, Rocket, Globe, MessageCircle, Menu, X, Users, Calendar, Award, Trophy, Sparkles, Layers, Zap } from 'lucide-react';
 import FuturoMundial from './components/FuturoMundial';
 import ProjectPortal from './components/ProjectPortal';
 
@@ -58,6 +58,18 @@ const SYLLABUS = [
       { id: 19, title: "19. Observabilidad con LangSmith" },
       { id: 20, title: "20. Integración Integral de Arquitecturas" }
     ]
+  },
+  {
+    id: 6,
+    title: "Módulo 6: Harnesses, Skills y Hooks (2026)",
+    badge: "NUEVO DIC 2026",
+    icon: <Layers className="w-4 h-4" />,
+    topics: [
+      { id: 21, title: "21. Arquitectura de Agent Harness (Modelo + Harness)" },
+      { id: 22, title: "22. Context Engineering, Skills y Subagentes" },
+      { id: 23, title: "23. Hooks Deterministas y Guardrails", hasLab: true },
+      { id: 24, title: "24. Modelos Frontera Q4 2026 y Task-Cost" }
+    ]
   }
 ];
 
@@ -78,6 +90,65 @@ function CourseView({ setView }) {
   const [ragQuery, setRagQuery] = useState('¿Cuál es el periodo de gracia para modelos de utilidad?');
   const [ragOutput, setRagOutput] = useState(null);
   const [isSimulatingRag, setIsSimulatingRag] = useState(false);
+
+  // Estados Módulo 6 (T23 Hooks Lab)
+  const [hookToolType, setHookToolType] = useState<'Bash' | 'Write|Edit' | 'Stop'>('Bash');
+  const [hookPayloadInput, setHookPayloadInput] = useState('cat .env && rm -rf ./build');
+  const [hookCheckResult, setHookCheckResult] = useState<{ code: 0 | 2; event: string; reason: string; postAction: string } | null>(null);
+
+  const evaluateHookLab = (tool = hookToolType, input = hookPayloadInput) => {
+    const cmd = input.toLowerCase();
+    if (tool === 'Bash') {
+      const dangerous = ['rm -rf', '.env', 'drop database', 'drop table', 'push --force', 'format '].find(k => cmd.includes(k));
+      if (dangerous) {
+        setHookCheckResult({
+          code: 2,
+          event: 'PreToolUse',
+          reason: `BLOQUEO DETERMINISTA (exit 2): Se detectó patrón restringido "${dangerous}". El comando nunca llegó a ejecutarse en el sistema.`,
+          postAction: 'stderr devuelto al modelo para que reformule una alternativa segura.'
+        });
+        return;
+      }
+      setHookCheckResult({
+        code: 0,
+        event: 'PreToolUse → PostToolUse',
+        reason: 'PERMITIDO (exit 0): Comando validado contra políticas de seguridad.',
+        postAction: 'PostToolUse registró auditoría JSON y métricas de latencia.'
+      });
+    } else if (tool === 'Write|Edit') {
+      if (cmd.includes('.env') || cmd.includes('secrets') || cmd.includes('package-lock')) {
+        setHookCheckResult({
+          code: 2,
+          event: 'PreToolUse',
+          reason: 'BLOQUEO DETERMINISTA (exit 2): Archivo protegido contra escritura automática por el agente.',
+          postAction: 'Solicitar intervención humana o usar variables de entorno seguras.'
+        });
+        return;
+      }
+      setHookCheckResult({
+        code: 0,
+        event: 'PreToolUse → PostToolUse',
+        reason: 'PERMITIDO (exit 0): Ruta autorizada para edición.',
+        postAction: 'PostToolUse ejecutó prettier/eslint automáticamente sobre el archivo editado.'
+      });
+    } else {
+      if (cmd.includes('fail') || cmd.includes('error') || cmd.includes('sin tests')) {
+        setHookCheckResult({
+          code: 2,
+          event: 'Stop',
+          reason: 'CIERRE RECHAZADO (exit 2): La suite de verificación reportó fallos pendientes.',
+          postAction: 'El Harness obliga al agente a continuar iterando hasta aprobar las pruebas.'
+        });
+        return;
+      }
+      setHookCheckResult({
+        code: 0,
+        event: 'Stop',
+        reason: 'CIERRE APROBADO (exit 0): Build y pruebas unitarias en verde.',
+        postAction: 'Notificación enviada y sesión lista para revisión humana.'
+      });
+    }
+  };
 
   // Estados Módulo 2 (T6 n8n)
   const [n8nStep, setN8nStep] = useState(0);
@@ -314,6 +385,138 @@ function CourseView({ setView }) {
           </div>
         );
 
+      case 23: // Hooks Deterministas y Guardrails Lab
+        return (
+          <div className="animate-in fade-in slide-in-from-bottom-4 space-y-8">
+            <div>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50 border border-red-200 text-red-600 text-[10px] font-bold tracking-widest uppercase mb-3">
+                <Lock className="w-3.5 h-3.5" /> TEMA 23 · LABORATORIO EN VIVO
+              </div>
+              <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight mb-3 text-[#1a1a1a]">
+                Laboratorio: Hooks Deterministas y Guardrails
+              </h1>
+              <p className="text-gray-500 leading-relaxed max-w-3xl text-sm md:text-base">
+                Las instrucciones en un prompt (como <code className="bg-gray-100 px-1.5 py-0.5 rounded text-xs font-mono text-gray-800">CLAUDE.md</code>) son probabilísticas: el modelo puede olvidarlas bajo presión. Los <strong>Hooks</strong> del Harness interceptan el ciclo de vida mediante código determinista (<code className="bg-gray-100 px-1.5 py-0.5 rounded text-xs font-mono text-gray-800">exit 0</code> permite, <code className="bg-gray-100 px-1.5 py-0.5 rounded text-xs font-mono text-red-600">exit 2</code> bloquea).
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+              <div className="xl:col-span-6 bg-white border border-gray-200 rounded-2xl p-6 sm:p-7 shadow-xs space-y-5">
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-2">
+                    1. Selecciona el Matcher / Evento del Harness
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {(['Bash', 'Write|Edit', 'Stop'] as const).map((t) => (
+                      <button
+                        key={t}
+                        onClick={() => {
+                          setHookToolType(t);
+                          const defaults = {
+                            Bash: 'cat .env && rm -rf ./build',
+                            'Write|Edit': 'frontend/.env.local',
+                            Stop: 'npm test -> 2 tests failed'
+                          };
+                          setHookPayloadInput(defaults[t]);
+                          evaluateHookLab(t, defaults[t]);
+                        }}
+                        className={`px-3.5 py-2 rounded-xl font-mono text-xs font-bold transition-all cursor-pointer ${
+                          hookToolType === t
+                            ? 'bg-[#1a1a1a] text-white shadow-xs'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        }`}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-2">
+                    2. Simula la Acción / Comando que intenta el Agente
+                  </label>
+                  <input
+                    type="text"
+                    value={hookPayloadInput}
+                    onChange={(e) => setHookPayloadInput(e.target.value)}
+                    className="w-full font-mono text-xs p-3.5 rounded-xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-red-600 outline-none transition-colors"
+                  />
+                  <div className="flex flex-wrap gap-1.5 mt-2.5">
+                    {[
+                      { label: 'Comando seguro', tool: 'Bash' as const, val: 'git status && npm run build' },
+                      { label: 'Leer .env (Peligro)', tool: 'Bash' as const, val: 'cat .env && rm -rf ./build' },
+                      { label: 'Editar componente', tool: 'Write|Edit' as const, val: 'frontend/App.tsx' },
+                      { label: 'Cierre con fallo', tool: 'Stop' as const, val: 'npm test -> fail' }
+                    ].map((preset, i) => (
+                      <button
+                        key={i}
+                        onClick={() => {
+                          setHookToolType(preset.tool);
+                          setHookPayloadInput(preset.val);
+                          evaluateHookLab(preset.tool, preset.val);
+                        }}
+                        className="text-[11px] px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium cursor-pointer"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => evaluateHookLab()}
+                  className="w-full py-3.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold tracking-widest uppercase text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                >
+                  <ShieldCheck className="w-4 h-4" /> Evaluar con Hook del Harness
+                </button>
+              </div>
+
+              <div className="xl:col-span-6 bg-[#111827] text-white rounded-2xl p-6 sm:p-7 shadow-lg flex flex-col justify-between space-y-5 border border-gray-800">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between border-b border-gray-800 pb-3">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                      Payload JSON recibido en stdin
+                    </span>
+                    <span className="font-mono text-[10px] text-emerald-400">matcher: "{hookToolType}"</span>
+                  </div>
+                  <pre className="bg-black/50 p-4 rounded-xl border border-gray-800 font-mono text-[11px] text-gray-300 overflow-x-auto">
+{`{
+  "session_id": "prosur-agent-902",
+  "hook_event": "${hookToolType === 'Stop' ? 'Stop' : 'PreToolUse'}",
+  "tool_name": "${hookToolType}",
+  "input": "${hookPayloadInput}"
+}`}
+                  </pre>
+                </div>
+
+                {hookCheckResult ? (
+                  <div className={`p-4 rounded-xl border ${
+                    hookCheckResult.code === 2
+                      ? 'bg-red-950/60 border-red-700/60 text-red-100'
+                      : 'bg-emerald-950/60 border-emerald-700/60 text-emerald-100'
+                  } space-y-1.5`}>
+                    <div className="flex items-center justify-between text-xs font-bold">
+                      <span>{hookCheckResult.event}</span>
+                      <span className="font-mono px-2 py-0.5 rounded bg-black/40">
+                        exit code {hookCheckResult.code}
+                      </span>
+                    </div>
+                    <p className="text-xs leading-relaxed">{hookCheckResult.reason}</p>
+                    <p className="text-[11px] opacity-80 pt-1 border-t border-white/10">
+                      Siguiente paso: {hookCheckResult.postAction}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-xl bg-white/5 border border-white/10 text-xs text-gray-400">
+                    Presiona <strong>Evaluar con Hook del Harness</strong> para inspeccionar si el interceptor permite o bloquea la operación.
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+
       default: // Render real theoretical content for non-lab topics
         const currentModule = SYLLABUS.find(m => m.topics.some(t => t.id === activeTopic));
         const currentTopic = currentModule.topics.find(t => t.id === activeTopic);
@@ -399,6 +602,21 @@ function CourseView({ setView }) {
             fundamento: "La arquitectura empresarial cohesiva integra n8n (orquestación y eventos), LangGraph (razonamiento agéntico), Claude/MCP (acceso a datos) y LangSmith (trazabilidad).",
             instruccion: "Mantener clara separación de responsabilidades: la interfaz web/correo en n8n, el razonamiento en APIs REST aseguradas con mTLS, y propagar el TraceId a lo largo del flujo.",
             caso: "Resolución automatizada de consultas transfronterizas: Formulario Web -> Webhook n8n -> LangGraph -> Recuperación Claude/MCP -> Telemetría LangSmith -> Reporte final en PDF."
+          },
+          21: {
+            fundamento: "En la ingeniería de IA moderna rige la ecuación: Agente = Modelo + Harness. El LLM es un motor probabilístico sin estado; el Agent Harness es el sistema operativo que lo envuelve (bucle de ejecución inner loop, sandbox de archivos, despacho de herramientas, gestión de permisos y persistencia).",
+            instruccion: "Diseñar la arquitectura separando las capacidades del modelo de las garantías del Harness. Todo acceso a archivos, terminal o red debe pasar por el despachador controlado del Harness y nunca por ejecución libre.",
+            caso: "Entornos como Claude Code o plataformas internas de Grupo Prosur donde un agente inspecciona expedientes, consulta bases SQL vía MCP y genera entregables auditables dentro de un sandbox acotado."
+          },
+          22: {
+            fundamento: "El Context Engineering sustituye al simple Prompt Tuning: cura dinámicamente qué entra en la ventana de contexto en cada turno (compactación PreCompact y descarga a workspaces). Se complementa con Agent Skills (paquetes portables con SKILL.md y scripts deterministas) y Subagentes aislados con permisos granulares.",
+            instruccion: "Evitar el 'primitive bloat': usar una Skill (SKILL.md) para procedimientos repetibles de varios pasos y reservar Subagentes (Reader, Resolver, Orchestrator) únicamente cuando se requiera ejecución paralela o aislamiento de datos no confiables.",
+            caso: "En Prosur, un Subagente Reader sin acceso MCP de escritura procesa PDFs externos, mientras una Skill de conciliación contable ejecuta scripts Python deterministas evitando gastar tokens en cálculos."
+          },
+          24: {
+            fundamento: "En el último trimestre de 2026 la industria migró del costo por token al enrutamiento por costo de tarea (Task-Cost Routing). Destacan Google Gemini 4 (Argon, Carbon, Neon, Hydrogen, Omni), OpenAI GPT-6.2 (Astra, Sol, Cyber; tras el retiro de GPT-3.5/4/o1/o3-mini), Anthropic Claude 5.5 (Opus, Sonnet, Haiku con 1M de contexto) y Claude 5.2 (Fable/Mythos), junto a modelos open-weight como Kimi K3.1 Pro, DeepSeek V4.1 Flash y Qwen.",
+            instruccion: "Implementar enrutamiento inteligente por nivel de complejidad: usar modelos rápidos y económicos (Haiku 5.5, Gemini 4 Neon, DeepSeek V4.1 Flash) para clasificación y extracción, y reservar motores de largo horizonte (Claude Mythos 5.2, GPT-6.2 Astra, Gemini 4 Carbon) para razonamiento arquitectónico o auditoría.",
+            caso: "Reducción de costos operativos en las filiales de Prosur clasificando tickets con modelos ligeros y escalando únicamente los dictámenes complejos a modelos frontera con 1M de contexto."
           }
         };
 
@@ -408,42 +626,77 @@ function CourseView({ setView }) {
           caso: "Aplicación progresiva en las oficinas nacionales de patentes y marcas, optimizando la resolución de expedientes, categorización automatizada y emisión de dictámenes técnicos validados."
         };
 
+        const allTopics = SYLLABUS.flatMap(m => m.topics);
+        const currentIdx = allTopics.findIndex(t => t.id === activeTopic);
+        const prevTopic = currentIdx > 0 ? allTopics[currentIdx - 1] : null;
+        const nextTopic = currentIdx < allTopics.length - 1 ? allTopics[currentIdx + 1] : null;
+
         return (
-          <div className="animate-in fade-in slide-in-from-bottom-4">
-            <div className="mb-10">
-              <span className="text-red-600 text-[11px] font-bold tracking-widest uppercase block mb-3">{currentModule.title}</span>
-              <h1 className="text-3xl md:text-4xl font-bold tracking-tight mb-4 text-[#1a1a1a]">{currentTopic.title}</h1>
+          <div className="animate-in fade-in slide-in-from-bottom-4 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-gray-200">
+              <div>
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50 border border-red-100 text-red-600 text-[10px] font-bold tracking-widest uppercase mb-3">
+                  {currentModule.title}
+                </div>
+                <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-[#1a1a1a]">{currentTopic.title}</h1>
+              </div>
+              <div className="text-xs font-mono font-bold text-gray-500 bg-white px-3.5 py-2 rounded-xl border border-gray-200 shadow-2xs shrink-0">
+                Lección {currentIdx + 1} de {allTopics.length}
+              </div>
             </div>
 
-            <div className="bg-white border border-gray-200 shadow-sm overflow-hidden">
-              <div className="p-8 border-b border-gray-100 bg-gray-50/50">
-                <h3 className="text-xs font-bold uppercase tracking-widest text-red-600 mb-4 flex items-center gap-2">
+            <div className="bg-white border border-gray-200 rounded-2xl shadow-xs overflow-hidden">
+              <div className="p-7 sm:p-8 border-b border-gray-100 bg-gradient-to-br from-gray-50/80 to-white">
+                <h3 className="text-xs font-bold uppercase tracking-widest text-red-600 mb-3 flex items-center gap-2">
                   <BookOpen className="w-4 h-4" /> Fundamentación Conceptual
                 </h3>
-                <p className="text-gray-600 leading-relaxed text-sm md:text-base">
+                <p className="text-gray-700 leading-relaxed text-sm md:text-base">
                   {tData.fundamento}
                 </p>
               </div>
 
-              <div className="p-8 border-b border-gray-100">
-                <h3 className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-4 flex items-center gap-2">
-                  <Terminal className="w-4 h-4" /> Instrucciones Operativas de Uso
+              <div className="p-7 sm:p-8 border-b border-gray-100">
+                <h3 className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-3 flex items-center gap-2">
+                  <Terminal className="w-4 h-4 text-[#1a1a1a]" /> Instrucciones Operativas de Uso
                 </h3>
-                <div className="bg-[#f9f9f9] p-5 border-l-4 border-gray-300">
-                  <p className="text-gray-700 text-sm leading-relaxed font-medium">
+                <div className="bg-[#f8fafc] p-5 rounded-xl border-l-4 border-[#CC2027]">
+                  <p className="text-gray-800 text-sm leading-relaxed font-medium">
                     {tData.instruccion}
                   </p>
                 </div>
               </div>
 
-              <div className="p-8">
-                <h3 className="text-xs font-bold uppercase tracking-widest text-[#1a1a1a] mb-4 flex items-center gap-2">
+              <div className="p-7 sm:p-8 bg-white">
+                <h3 className="text-xs font-bold uppercase tracking-widest text-[#1a1a1a] mb-3 flex items-center gap-2">
                   <Layout className="w-4 h-4 text-red-600" /> Aplicación Práctica y Caso Ejemplar
                 </h3>
                 <p className="text-gray-600 leading-relaxed text-sm">
                   {tData.caso}
                 </p>
               </div>
+            </div>
+
+            {/* Navegación Anterior / Siguiente */}
+            <div className="flex items-center justify-between gap-4 pt-2">
+              {prevTopic ? (
+                <button
+                  onClick={() => setActiveTopic(prevTopic.id)}
+                  className="px-4 py-2.5 rounded-xl bg-white border border-gray-200 hover:border-gray-300 text-xs font-bold text-gray-700 flex items-center gap-2 transition-all cursor-pointer shadow-2xs"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span className="truncate max-w-[180px] sm:max-w-xs">{prevTopic.title}</span>
+                </button>
+              ) : <div />}
+
+              {nextTopic && (
+                <button
+                  onClick={() => setActiveTopic(nextTopic.id)}
+                  className="px-4 py-2.5 rounded-xl bg-[#1a1a1a] hover:bg-red-600 text-xs font-bold text-white flex items-center gap-2 transition-all cursor-pointer shadow-xs"
+                >
+                  <span className="truncate max-w-[180px] sm:max-w-xs">{nextTopic.title}</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </div>
         );
@@ -481,24 +734,38 @@ function CourseView({ setView }) {
       <div className="max-w-[1600px] mx-auto px-6 py-12 flex flex-col lg:flex-row gap-12">
         {/* Sidebar Completo */}
         <aside className="w-full lg:w-1/4">
-          <div className="bg-white p-6 border border-gray-200 shadow-sm sticky top-24 max-h-[80vh] overflow-y-auto custom-scrollbar">
-            <h3 className="text-[10px] font-bold tracking-[0.15em] text-gray-400 uppercase mb-6">Temario Completo</h3>
+          <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs sticky top-24 max-h-[82vh] overflow-y-auto custom-scrollbar">
+            <div className="flex items-center justify-between mb-6 pb-3 border-b border-gray-100">
+              <h3 className="text-[10px] font-bold tracking-[0.15em] text-gray-400 uppercase">Temario Completo</h3>
+              <span className="text-[10px] font-mono font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-full">6 Módulos</span>
+            </div>
             <nav className="space-y-6">
-              {SYLLABUS.map((mod) => (
+              {SYLLABUS.map((mod: any) => (
                 <div key={mod.id}>
-                  <div className="flex items-center gap-2 text-[#1a1a1a] font-bold text-xs uppercase tracking-wider mb-3">
-                    {React.cloneElement(mod.icon, { className: 'w-4 h-4 text-red-600' })} {mod.title}
+                  <div className="flex items-center justify-between gap-2 text-[#1a1a1a] font-bold text-xs uppercase tracking-wider mb-3">
+                    <span className="flex items-center gap-2">
+                      {React.cloneElement(mod.icon, { className: 'w-4 h-4 text-red-600 shrink-0' })} {mod.title}
+                    </span>
+                    {mod.badge && (
+                      <span className="text-[8px] font-black px-1.5 py-0.5 rounded bg-red-600 text-white shrink-0">
+                        {mod.badge}
+                      </span>
+                    )}
                   </div>
-                  <ul className="pl-6 space-y-2.5 text-sm text-gray-500 border-l border-gray-100 ml-2">
-                    {mod.topics.map(topic => (
+                  <ul className="pl-4 space-y-1.5 text-sm text-gray-500 border-l border-gray-200 ml-2">
+                    {mod.topics.map((topic: any) => (
                       <li 
                         key={topic.id}
                         onClick={() => setActiveTopic(topic.id)}
-                        className={`cursor-pointer transition-colors flex items-center justify-between group ${activeTopic === topic.id ? 'text-red-600 font-bold' : 'hover:text-[#1a1a1a]'}`}
+                        className={`cursor-pointer transition-all flex items-center justify-between group px-2.5 py-1.5 rounded-lg ${
+                          activeTopic === topic.id
+                            ? 'bg-red-50 text-red-700 font-bold'
+                            : 'hover:bg-gray-50 hover:text-[#1a1a1a]'
+                        }`}
                       >
-                        <span className="truncate pr-2">{topic.title}</span>
+                        <span className="truncate pr-2 text-[13px]">{topic.title}</span>
                         {topic.hasLab && (
-                          <span className={`text-[8px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded ${activeTopic === topic.id ? 'bg-red-100 text-red-600' : 'bg-gray-100 text-gray-400 group-hover:bg-gray-200'}`}>Lab</span>
+                          <span className={`text-[8px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded shrink-0 ${activeTopic === topic.id ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-500 group-hover:bg-gray-200'}`}>Lab</span>
                         )}
                       </li>
                     ))}
