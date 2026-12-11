@@ -840,6 +840,81 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
   }
 }
 
+// --- NIEVE SUTIL EN CANVAS (AUTOMÁTICA, RESPETA REDUCED MOTION) ---
+function ChristmasSnow() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let animationFrameId: number;
+    let width = (canvas.width = window.innerWidth);
+    let height = (canvas.height = window.innerHeight);
+
+    const handleResize = () => {
+      if (!canvas) return;
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    };
+    window.addEventListener('resize', handleResize);
+
+    const count = Math.min(55, Math.max(24, Math.floor(width / 28)));
+    const flakes = Array.from({ length: count }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      r: Math.random() * 2.2 + 1.0,
+      speedY: Math.random() * 0.65 + 0.3,
+      speedX: (Math.random() - 0.5) * 0.35,
+      opacity: Math.random() * 0.42 + 0.18,
+      driftPhase: Math.random() * Math.PI * 2,
+    }));
+
+    const render = () => {
+      ctx.clearRect(0, 0, width, height);
+      for (const f of flakes) {
+        f.driftPhase += 0.012;
+        f.y += f.speedY;
+        f.x += f.speedX + Math.sin(f.driftPhase) * 0.22;
+
+        if (f.y > height + 8) {
+          f.y = -8;
+          f.x = Math.random() * width;
+        }
+        if (f.x > width + 8) f.x = -8;
+        if (f.x < -8) f.x = width + 8;
+
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(226, 232, 240, ${f.opacity})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(1, f.opacity + 0.25)})`;
+        ctx.lineWidth = 0.5;
+        ctx.stroke();
+      }
+      animationFrameId = requestAnimationFrame(render);
+    };
+
+    animationFrameId = requestAnimationFrame(render);
+
+    return () => {
+      cancelAnimationFrame(animationFrameId);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="fixed inset-0 pointer-events-none z-[60]"
+    />
+  );
+}
+
 // --- SESIÓN: utilidades para la barra superior ---
 function readPortalUser(): any {
   try {
@@ -943,6 +1018,7 @@ function TopNavBar({
 
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-gray-200/80 shadow-xs">
+      <div className="h-[2px] w-full bg-gradient-to-r from-[#CC2027] via-[#E30613] to-[#CC2027]" />
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-4">
         {/* Marca */}
         <button
@@ -1183,6 +1259,7 @@ export default function App() {
   if (currentView === 'previous-edition') {
     return (
       <div className="min-h-screen bg-[#f9fafb] text-[#1a1a1a] font-sans antialiased selection:bg-red-600 selection:text-white">
+        <ChristmasSnow />
         <TopNavBar
           currentView={currentView}
           onSelectView={handleSetView}
@@ -1195,6 +1272,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-white text-[#1a1a1a] font-sans antialiased selection:bg-red-600 selection:text-white">
+      <ChristmasSnow />
       <TopNavBar
         currentView={currentView}
         onSelectView={handleSetView}

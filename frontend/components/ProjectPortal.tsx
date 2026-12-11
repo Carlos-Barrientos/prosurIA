@@ -3117,220 +3117,154 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
       )}
 
       {!currentUser ? (
-        <div className="relative w-full min-h-[calc(100vh-140px)] flex items-center justify-center px-4 py-12 sm:py-16 overflow-hidden bg-gradient-to-b from-[#F8FAFC] via-[#F9FAFB] to-[#F1F5F9]">
-          <style>{`
-            @keyframes prosurFloat {
-              0%, 100% { transform: translateY(0px); }
-              50% { transform: translateY(-8px); }
-            }
-          `}</style>
+        <div
+          className="relative w-full min-h-[calc(100vh-140px)] flex flex-col items-center justify-between px-4 py-10 sm:py-14 bg-cover bg-center"
+          style={{ backgroundImage: "url('/login-bg.jpg')" }}
+        >
+          {/* Overlay esmerilado suave para dejar ver el fondo corporativo */}
+          <div className="absolute inset-0 bg-white/65 backdrop-blur-[2px] pointer-events-none" />
 
-          {/* Empresas flotantes alrededor de la tarjeta central (visible en pantallas amplias) */}
-          {(() => {
-            const coreCompanies = PARTICIPATING_COMPANIES.filter(c => !['otros', 'multiempresa'].includes(c.id));
-            const floatPositions = [
-              'top-[7%] left-[2%] -rotate-3',
-              'top-[26%] left-[5.5%] rotate-2',
-              'top-[47%] left-[1.5%] -rotate-2',
-              'top-[67%] left-[5.5%] rotate-3',
-              'bottom-[7%] left-[2.5%] -rotate-2',
-              'top-[7%] right-[2.5%] rotate-3',
-              'top-[26%] right-[5.5%] -rotate-2',
-              'top-[47%] right-[1.5%] rotate-2',
-              'top-[67%] right-[5.5%] -rotate-3',
-              'bottom-[7%] right-[2%] rotate-2',
-            ];
-            return (
-              <div className="hidden xl:block absolute inset-0 max-w-[1440px] mx-auto pointer-events-none">
-                {coreCompanies.slice(0, floatPositions.length).map((c, idx) => {
-                  const isSelected = authMode === 'register' && authCompany === c.id;
-                  return (
-                    <div
-                      key={c.id}
-                      className={`absolute ${floatPositions[idx]} pointer-events-auto`}
-                      style={{
-                        animation: `prosurFloat ${5.5 + (idx % 3) * 1.1}s ease-in-out ${(idx * 0.45).toFixed(2)}s infinite`
-                      }}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (authMode === 'register') setAuthCompany(c.id);
-                        }}
-                        title={authMode === 'register' ? `Seleccionar ${c.name} (${c.subtitle})` : `${c.name} — ${c.subtitle}`}
-                        className={`w-[126px] h-[60px] px-3.5 py-2.5 rounded-2xl bg-white/95 backdrop-blur-sm border flex items-center justify-center shadow-[0_10px_30px_-10px_rgba(15,23,42,0.12)] transition-all duration-300 hover:scale-105 hover:shadow-xl ${
-                          authMode === 'register' ? 'cursor-pointer' : 'cursor-default'
-                        } ${
-                          isSelected
-                            ? 'border-[#CC2027] ring-2 ring-[#CC2027]/30 scale-105'
-                            : 'border-gray-200/80 hover:border-gray-300'
-                        }`}
-                      >
-                        <img src={c.logo} alt={c.name} className="max-h-7 max-w-full object-contain" />
-                      </button>
-                    </div>
-                  );
-                })}
+          <div className="hidden sm:block" />
+
+          {/* Tarjeta Blanca Centrada */}
+          <div
+            className={`relative z-10 w-full ${
+              authStep === 'form' && authMode === 'register' ? 'max-w-lg' : 'max-w-md'
+            } rounded-2xl shadow-2xl border border-white/80 bg-white/95 backdrop-blur-md p-7 sm:p-9 transition-all duration-300`}
+          >
+            {/* Logo Prosur centrado */}
+            <div className="flex justify-center mb-6">
+              <div className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-white border border-gray-100 shadow-sm">
+                <img src="/logoprosur.png" alt="Grupo Prosur" className="h-7 w-auto object-contain" />
               </div>
-            );
-          })()}
+            </div>
 
-          {/* Tarjeta Central Ultra-Limpia */}
-          <div className="relative z-10 w-full max-w-4xl bg-white rounded-[28px] border border-gray-200/80 shadow-[0_24px_70px_-15px_rgba(15,23,42,0.12)] overflow-hidden">
-            <div className="grid grid-cols-1 md:grid-cols-12">
-
-              {/* Panel Izquierdo: Corporativo Prosur Limpio */}
-              <div className="md:col-span-5 bg-gradient-to-br from-[#0F172A] via-[#131C31] to-[#260D14] p-8 sm:p-10 text-white flex flex-col justify-between relative overflow-hidden">
-                <div className="absolute -top-24 -right-24 w-64 h-64 rounded-full bg-[#CC2027]/25 blur-3xl pointer-events-none" />
-                <div className="absolute -bottom-28 -left-20 w-64 h-64 rounded-full bg-[#CC2027]/15 blur-3xl pointer-events-none" />
-
-                <div className="relative z-10">
-                  <div className="inline-flex items-center px-4 py-2.5 rounded-2xl bg-white shadow-sm mb-8">
-                    <img src="/logoprosur.png" alt="Grupo Prosur" className="h-7 w-auto object-contain" />
+            {authStep === 'otp' && otpState ? (
+              <form onSubmit={handleVerifyOtp} className="space-y-5">
+                <div className="text-center">
+                  <div className="w-11 h-11 rounded-2xl bg-red-50 border border-red-100 flex items-center justify-center mx-auto mb-3">
+                    <ShieldCheck className="w-5 h-5 text-[#CC2027]" />
                   </div>
-
-                  <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight mb-3 text-white">
-                    Portal de Proyectos
-                  </h2>
-                  <p className="text-sm text-gray-300/90 leading-relaxed">
-                    Registra tu solución de IA, documenta tus avances con métricas reales y agenda tu demo de validación.
+                  <h3 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">
+                    {otpState.purpose === 'register' ? 'Confirma tu correo' : 'Verificación en dos pasos'}
+                  </h3>
+                  <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+                    Ingresa el código de 6 dígitos enviado a <span className="font-semibold text-gray-800">{otpState.email}</span>. Vence en 10 minutos.
                   </p>
                 </div>
 
-                <div className="pt-8 mt-10 border-t border-white/10 flex items-center gap-2 text-xs text-gray-300/80 font-medium relative z-10">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Gerencia de Mejora Continua · Grupo Prosur</span>
-                </div>
-              </div>
-
-              {/* Panel Derecho: Formulario Airy & Moderno */}
-              <div className="md:col-span-7 p-8 sm:p-11 lg:p-12 flex flex-col justify-center bg-white">
-                {authStep === 'otp' && otpState ? (
-                  <form onSubmit={handleVerifyOtp} className="space-y-5">
-                    <div className="w-12 h-12 rounded-2xl bg-red-50 border border-red-100 flex items-center justify-center">
-                      <ShieldCheck className="w-6 h-6 text-[#CC2027]" />
-                    </div>
-                    <div>
-                      <h3 className="text-2xl font-bold text-gray-900 tracking-tight">
-                        {otpState.purpose === 'register' ? 'Confirma tu correo' : 'Verificación en dos pasos'}
-                      </h3>
-                      <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                        Ingresa el código de 6 dígitos enviado a <span className="font-semibold text-gray-800">{otpState.email}</span>. Vence en 10 minutos.
-                      </p>
-                    </div>
-
-                    {recoverStatusMsg && (
-                      <div className={`p-3.5 rounded-xl border text-xs leading-relaxed flex items-start gap-2.5 ${
-                        recoverStatusMsg.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-800'
-                      }`}>
-                        {recoverStatusMsg.type === 'success'
-                          ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                          : <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />}
-                        <span>{recoverStatusMsg.text}</span>
-                      </div>
-                    )}
-
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      autoFocus
-                      maxLength={6}
-                      value={otpInput}
-                      onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="• • • • • •"
-                      className="w-full px-4 py-4 rounded-2xl bg-gray-50/80 focus:bg-white border border-gray-200 text-2xl tabular-nums font-bold tracking-[0.45em] text-center focus:outline-none focus:border-[#CC2027] focus:ring-4 focus:ring-[#CC2027]/10 transition-all"
-                    />
-
-                    <button
-                      type="submit"
-                      disabled={authBusy || otpInput.length !== 6}
-                      className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#CC2027] to-[#b01b21] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider shadow-md shadow-red-600/20 transition-all cursor-pointer active:scale-[0.99]"
-                    >
-                      {authBusy ? 'Verificando...' : otpState.purpose === 'register' ? 'Confirmar y crear cuenta' : 'Verificar y entrar'}
-                    </button>
-
-                    <div className="flex items-center justify-between text-xs">
-                      <button type="button" onClick={handleCancelOtp} className="font-semibold text-gray-500 hover:text-gray-900 transition-colors cursor-pointer">
-                        ← Volver
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleResendOtp}
-                        disabled={otpCooldown > 0 || authBusy}
-                        className="font-semibold text-[#CC2027] disabled:text-gray-400 hover:underline disabled:no-underline cursor-pointer disabled:cursor-not-allowed"
-                      >
-                        {otpCooldown > 0 ? `Reenviar código en ${otpCooldown}s` : 'Reenviar código'}
-                      </button>
-                    </div>
-                  </form>
-                ) : (<>
-                {/* Switcher animado de pestañas */}
-                {authMode !== 'recover' && (
-                  <div className="relative grid grid-cols-2 p-1 bg-gray-100/90 rounded-2xl border border-gray-200/80 mb-7 w-full max-w-[300px]">
-                    <div
-                      className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-xl bg-white shadow-sm border border-gray-200/60 transition-transform duration-300 ease-out pointer-events-none ${
-                        authMode === 'register' ? 'translate-x-full' : 'translate-x-0'
-                      }`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => { setAuthMode('login'); setRecoverStatusMsg(null); }}
-                      className={`relative z-10 px-4 py-2 rounded-xl text-xs font-bold transition-colors duration-200 cursor-pointer ${
-                        authMode === 'login' ? 'text-gray-900' : 'text-gray-500 hover:text-gray-900'
-                      }`}
-                    >
-                      Iniciar Sesión
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setAuthMode('register'); setRecoverStatusMsg(null); }}
-                      className={`relative z-10 px-4 py-2 rounded-xl text-xs font-bold transition-colors duration-200 cursor-pointer ${
-                        authMode === 'register' ? 'text-[#CC2027]' : 'text-gray-500 hover:text-gray-900'
-                      }`}
-                    >
-                      Inscribir Proyecto
-                    </button>
+                {recoverStatusMsg && (
+                  <div className={`p-3.5 rounded-xl border text-xs leading-relaxed flex items-start gap-2.5 ${
+                    recoverStatusMsg.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-800'
+                  }`}>
+                    {recoverStatusMsg.type === 'success'
+                      ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      : <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />}
+                    <span>{recoverStatusMsg.text}</span>
                   </div>
                 )}
 
-                {/* Encabezado contextual */}
-                <div className="mb-6">
-                  {authMode === 'recover' && (
-                    <div className="flex items-center gap-2 mb-3">
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                        recoverStep === 'request'
-                          ? 'bg-red-50 text-[#CC2027] border border-red-200'
-                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      }`}>
-                        1. Correo
-                      </span>
-                      <div className="h-[1px] w-4 bg-gray-200" />
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                        recoverStep === 'verify'
-                          ? 'bg-red-50 text-[#CC2027] border border-red-200'
-                          : 'bg-gray-100 text-gray-400 border border-gray-200'
-                      }`}>
-                        2. Código y clave
-                      </span>
-                    </div>
-                  )}
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  autoFocus
+                  maxLength={6}
+                  value={otpInput}
+                  onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="• • • • • •"
+                  className="w-full px-4 py-4 rounded-xl bg-gray-50/80 focus:bg-white border border-gray-200 text-2xl tabular-nums font-bold tracking-[0.45em] text-center focus:outline-none focus:border-[#CC2027] focus:ring-4 focus:ring-[#CC2027]/10 transition-all"
+                />
 
-                  <h3 className="text-2xl font-bold text-gray-900 tracking-tight">
-                    {authMode === 'login'
-                      ? 'Bienvenido de vuelta'
-                      : authMode === 'register'
-                        ? 'Registrar nuevo proyecto'
-                        : 'Recuperar contraseña'}
-                  </h3>
-                  <p className="text-xs text-gray-500 mt-1">
-                    {authMode === 'login'
-                      ? 'Ingresa con tu correo institucional y contraseña.'
-                      : authMode === 'register'
-                        ? 'Crea la cuenta de tu equipo para comenzar.'
-                        : 'Te enviaremos un código de verificación a tu correo registrado.'}
-                  </p>
+                <button
+                  type="submit"
+                  disabled={authBusy || otpInput.length !== 6}
+                  className="w-full py-3.5 rounded-xl bg-[#CC2027] hover:bg-[#b01b21] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider shadow-md shadow-red-600/20 transition-all cursor-pointer active:scale-[0.99]"
+                >
+                  {authBusy ? 'Verificando...' : otpState.purpose === 'register' ? 'Confirmar y crear cuenta' : 'Verificar y entrar'}
+                </button>
+
+                <div className="flex items-center justify-between text-xs">
+                  <button type="button" onClick={handleCancelOtp} className="font-semibold text-gray-500 hover:text-gray-900 transition-colors cursor-pointer">
+                    ← Volver
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResendOtp}
+                    disabled={otpCooldown > 0 || authBusy}
+                    className="font-semibold text-[#CC2027] disabled:text-gray-400 hover:underline disabled:no-underline cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    {otpCooldown > 0 ? `Reenviar código en ${otpCooldown}s` : 'Reenviar código'}
+                  </button>
                 </div>
+              </form>
+            ) : (<>
+              {/* Encabezado contextual */}
+              <div className="text-center mb-6">
+                {authMode === 'recover' && (
+                  <div className="flex items-center justify-center gap-2 mb-3">
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                      recoverStep === 'request'
+                        ? 'bg-red-50 text-[#CC2027] border border-red-200'
+                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    }`}>
+                      1. Correo
+                    </span>
+                    <div className="h-[1px] w-4 bg-gray-200" />
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                      recoverStep === 'verify'
+                        ? 'bg-red-50 text-[#CC2027] border border-red-200'
+                        : 'bg-gray-100 text-gray-400 border border-gray-200'
+                    }`}>
+                      2. Código y clave
+                    </span>
+                  </div>
+                )}
+
+                <h3 className="text-2xl font-bold text-gray-900 tracking-tight">
+                  {authMode === 'login'
+                    ? 'Iniciar Sesión'
+                    : authMode === 'register'
+                      ? 'Inscribir Proyecto'
+                      : 'Recuperar Contraseña'}
+                </h3>
+                <p className="text-xs text-gray-500 mt-1">
+                  {authMode === 'login'
+                    ? 'Accede al Portal de Proyectos con tu correo institucional.'
+                    : authMode === 'register'
+                      ? 'Crea la cuenta de tu equipo y registra tu iniciativa de IA.'
+                      : 'Te enviaremos un código de verificación a tu correo registrado.'}
+                </p>
+              </div>
+
+              {/* Switcher animado de pestañas */}
+              {authMode !== 'recover' && (
+                <div className="relative grid grid-cols-2 p-1 bg-gray-100/90 rounded-xl border border-gray-200/80 mb-6 w-full">
+                  <div
+                    className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-sm border border-gray-200/60 transition-transform duration-300 ease-out pointer-events-none ${
+                      authMode === 'register' ? 'translate-x-full' : 'translate-x-0'
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => { setAuthMode('login'); setRecoverStatusMsg(null); }}
+                    className={`relative z-10 px-4 py-2 rounded-lg text-xs font-bold transition-colors duration-200 cursor-pointer ${
+                      authMode === 'login' ? 'text-gray-900' : 'text-gray-500 hover:text-gray-900'
+                    }`}
+                  >
+                    Iniciar Sesión
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setAuthMode('register'); setRecoverStatusMsg(null); }}
+                    className={`relative z-10 px-4 py-2 rounded-lg text-xs font-bold transition-colors duration-200 cursor-pointer ${
+                      authMode === 'register' ? 'text-[#CC2027]' : 'text-gray-500 hover:text-gray-900'
+                    }`}
+                  >
+                    Inscribir Proyecto
+                  </button>
+                </div>
+              )}
 
                 {recoverStatusMsg && (
                   <div className={`mb-5 p-3.5 rounded-xl border text-xs leading-relaxed flex items-start gap-2.5 ${
@@ -3606,21 +3540,21 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
 
                   <button
                     type="submit"
-                    className="group w-full py-3.5 rounded-xl bg-gradient-to-r from-[#CC2027] to-[#b01b21] hover:from-[#b81b22] hover:to-[#99151b] text-white font-bold text-xs uppercase tracking-wider shadow-md shadow-red-600/20 hover:shadow-lg hover:shadow-red-600/25 transition-all cursor-pointer mt-2 active:scale-[0.99] inline-flex items-center justify-center gap-2"
+                    disabled={authBusy}
+                    className="group w-full py-3.5 rounded-xl bg-[#CC2027] hover:bg-[#b01b21] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider shadow-md shadow-red-600/20 hover:shadow-lg hover:shadow-red-600/25 transition-all cursor-pointer mt-2 active:scale-[0.99] inline-flex items-center justify-center gap-2"
                   >
-                    <span>{authMode === 'login' ? 'Entrar al Portal' : 'Registrar Proyecto'}</span>
+                    <span>{authBusy ? 'Validando...' : authMode === 'login' ? 'Entrar al Portal' : 'Registrar Proyecto'}</span>
                     <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                   </button>
-
-                  <div className="pt-2 flex items-center justify-center gap-1.5 text-[11px] text-gray-400">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                    <span>Portal seguro para colaboradores y jurado autorizado</span>
-                  </div>
                 </form>
                 )}
-                </>)}
-              </div>
-            </div>
+            </>)}
+          </div>
+
+          {/* Barra inferior minimalista */}
+          <div className="relative z-10 mt-8 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/85 backdrop-blur-sm border border-white shadow-sm text-xs font-medium text-gray-600">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Portal Seguro · Grupo Prosur &amp; Filiales</span>
           </div>
         </div>
       ) : currentUser.role === 'admin' ? (
