@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, ChevronUp, ChevronRight, BookOpen, Terminal, CheckCircle2, Play, ArrowLeft, Layout, ShieldAlert, ShieldCheck, Lock, Cpu, Database, Network, Key, Code, Boxes, Activity, Eye, RefreshCw, FileJson, Rocket, Globe, MessageCircle, Menu, X, Users, Calendar, Award, Trophy, Sparkles, Layers, Zap, LogIn, Snowflake } from 'lucide-react';
+import { Search, ChevronUp, ChevronRight, BookOpen, Terminal, CheckCircle2, Play, ArrowLeft, Layout, ShieldAlert, ShieldCheck, Lock, Cpu, Database, Network, Key, Code, Boxes, Activity, Eye, RefreshCw, FileJson, Rocket, Globe, MessageCircle, Menu, X, Users, Calendar, Award, Trophy, Sparkles, Layers, Zap, LogIn } from 'lucide-react';
 import FuturoMundial from './components/FuturoMundial';
-import ProjectPortal from './components/ProjectPortal';
+import ProjectPortal, { PARTICIPATING_COMPANIES } from './components/ProjectPortal';
 import PreviousEdition from './components/PreviousEdition';
 
 const SYLLABUS = [
@@ -212,7 +212,7 @@ function CourseView({ setView }) {
           <div className="animate-in fade-in slide-in-from-bottom-4">
             <div className="mb-10">
               <span className="text-red-600 text-[11px] font-bold tracking-widest uppercase block mb-3">TEMA 2</span>
-              <h1 className="text-4xl font-bold tracking-tight mb-4">Laboratorio: Ingeniería de Prompts</h1>
+              <h1 className="text-2xl md:text-3xl font-bold tracking-tight mb-4">Laboratorio: Ingeniería de Prompts</h1>
               <p className="text-gray-500 leading-relaxed max-w-3xl">
                 En Prosur, formalizamos una estructura innegociable de 5 componentes para garantizar respuestas deterministas y reproducibles. <strong>Modifica el prompt y ejecuta la simulación:</strong>
               </p>
@@ -259,7 +259,7 @@ function CourseView({ setView }) {
           <div className="animate-in fade-in slide-in-from-bottom-4">
             <div className="mb-10">
               <span className="text-red-600 text-[11px] font-bold tracking-widest uppercase block mb-3">TEMA 6</span>
-              <h1 className="text-4xl font-bold tracking-tight mb-4">Simulador: Flujos n8n y LangChain</h1>
+              <h1 className="text-2xl md:text-3xl font-bold tracking-tight mb-4">Simulador: Flujos n8n y LangChain</h1>
               <p className="text-gray-500 leading-relaxed max-w-3xl">
                 Observa la orquestación visual de grado empresarial donde eventos en tiempo real activan cadenas de razonamiento analítico.
               </p>
@@ -313,7 +313,7 @@ function CourseView({ setView }) {
           <div className="animate-in fade-in slide-in-from-bottom-4">
             <div className="mb-10">
               <span className="text-red-600 text-[11px] font-bold tracking-widest uppercase block mb-3">TEMA 11</span>
-              <h1 className="text-4xl font-bold tracking-tight mb-4">Laboratorio: Tokenización BPE</h1>
+              <h1 className="text-2xl md:text-3xl font-bold tracking-tight mb-4">Laboratorio: Tokenización BPE</h1>
               <p className="text-gray-500 leading-relaxed max-w-3xl">
                 Los modelos no interpretan caracteres, sino secuencias de valores enteros (Tokens). Escribe una frase para visualizar cómo el tokenizador la fragmenta antes de vectorizarla en el espacio latente.
               </p>
@@ -345,7 +345,7 @@ function CourseView({ setView }) {
           <div className="animate-in fade-in slide-in-from-bottom-4">
             <div className="mb-10">
               <span className="text-red-600 text-[11px] font-bold tracking-widest uppercase block mb-3">TEMA 14</span>
-              <h1 className="text-4xl font-bold tracking-tight mb-4">Simulador RAG con Claude</h1>
+              <h1 className="text-2xl md:text-3xl font-bold tracking-tight mb-4">Simulador RAG con Claude</h1>
               <p className="text-gray-500 leading-relaxed max-w-3xl">
                 Observa cómo el sistema recupera fragmentos de documentos oficiales de Prosur antes de generar la respuesta, garantizando la eliminación de alucinaciones.
               </p>
@@ -393,7 +393,7 @@ function CourseView({ setView }) {
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50 border border-red-200 text-red-600 text-[10px] font-bold tracking-widest uppercase mb-3">
                 <Lock className="w-3.5 h-3.5" /> TEMA 23 · LABORATORIO EN VIVO
               </div>
-              <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight mb-3 text-[#1a1a1a]">
+              <h1 className="text-2xl md:text-3xl font-bold tracking-tight mb-3 text-[#1a1a1a]">
                 Laboratorio: Hooks Deterministas y Guardrails
               </h1>
               <p className="text-gray-500 leading-relaxed max-w-3xl text-sm md:text-base">
@@ -639,9 +639,9 @@ function CourseView({ setView }) {
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-50 border border-red-100 text-red-600 text-[10px] font-bold tracking-widest uppercase mb-3">
                   {currentModule.title}
                 </div>
-                <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-[#1a1a1a]">{currentTopic.title}</h1>
+                <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-[#1a1a1a]">{currentTopic.title}</h1>
               </div>
-              <div className="text-xs font-mono font-bold text-gray-500 bg-white px-3.5 py-2 rounded-xl border border-gray-200 shadow-2xs shrink-0">
+              <div className="text-xs font-bold text-gray-500 bg-white px-3.5 py-2 rounded-xl border border-gray-200 shadow-2xs shrink-0">
                 Lección {currentIdx + 1} de {allTopics.length}
               </div>
             </div>
@@ -738,7 +738,7 @@ function CourseView({ setView }) {
           <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs sticky top-24 max-h-[82vh] overflow-y-auto custom-scrollbar">
             <div className="flex items-center justify-between mb-6 pb-3 border-b border-gray-100">
               <h3 className="text-[10px] font-bold tracking-[0.15em] text-gray-400 uppercase">Temario Completo</h3>
-              <span className="text-[10px] font-mono font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-full">6 Módulos</span>
+              <span className="text-[10px] font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-full">6 Módulos</span>
             </div>
             <nav className="space-y-6">
               {SYLLABUS.map((mod: any) => (
@@ -840,80 +840,43 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
   }
 }
 
-// --- ENTORNO NAVIDEÑO: NIEVE SUTIL EN CANVAS ---
-function ChristmasSnow({ enabled }: { enabled: boolean }) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+// --- SESIÓN: utilidades para la barra superior ---
+function readPortalUser(): any {
+  try {
+    const raw = localStorage.getItem('prosur_portal_user');
+    if (!raw) return null;
+    const u = JSON.parse(raw);
+    if (!u?.email) return null;
+    if (!u.avatar) {
+      const map = JSON.parse(localStorage.getItem('prosur_user_avatars') || '{}');
+      u.avatar = map[String(u.email).toLowerCase().trim()] || '';
+    }
+    return u;
+  } catch {
+    return null;
+  }
+}
 
-  useEffect(() => {
-    if (!enabled) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+function companyLabel(user: any): string {
+  if (user?.role === 'admin') return 'Administrador · Grupo Prosur';
+  const c = PARTICIPATING_COMPANIES.find((x) => x.id === user?.companyId);
+  return c?.name || user?.companyName || user?.companyId || 'Grupo Prosur';
+}
 
-    let animationFrameId: number;
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
-
-    const handleResize = () => {
-      if (!canvas) return;
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-    };
-    window.addEventListener('resize', handleResize);
-
-    const count = Math.min(55, Math.max(24, Math.floor(width / 28)));
-    const flakes = Array.from({ length: count }, () => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      r: Math.random() * 2.2 + 1.0,
-      speedY: Math.random() * 0.65 + 0.3,
-      speedX: (Math.random() - 0.5) * 0.35,
-      opacity: Math.random() * 0.42 + 0.18,
-      driftPhase: Math.random() * Math.PI * 2,
-    }));
-
-    const render = () => {
-      ctx.clearRect(0, 0, width, height);
-      for (const f of flakes) {
-        f.driftPhase += 0.012;
-        f.y += f.speedY;
-        f.x += f.speedX + Math.sin(f.driftPhase) * 0.22;
-
-        if (f.y > height + 8) {
-          f.y = -8;
-          f.x = Math.random() * width;
-        }
-        if (f.x > width + 8) f.x = -8;
-        if (f.x < -8) f.x = width + 8;
-
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(226, 232, 240, ${f.opacity})`;
-        ctx.fill();
-        ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(1, f.opacity + 0.25)})`;
-        ctx.lineWidth = 0.5;
-        ctx.stroke();
-      }
-      animationFrameId = requestAnimationFrame(render);
-    };
-
-    animationFrameId = requestAnimationFrame(render);
-
-    return () => {
-      cancelAnimationFrame(animationFrameId);
-      window.removeEventListener('resize', handleResize);
-    };
-  }, [enabled]);
-
-  if (!enabled) return null;
-
+function UserAvatar({ user, size = 32 }: { user: any; size?: number }) {
+  const initials = String(user?.name || user?.email || '?')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w: string) => w[0]?.toUpperCase())
+    .join('');
+  if (user?.avatar) {
+    return <img src={user.avatar} alt={user.name || 'Avatar'} style={{ width: size, height: size }} className="rounded-full object-cover border border-gray-200" />;
+  }
   return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden="true"
-      className="fixed inset-0 pointer-events-none z-[60]"
-    />
+    <span style={{ width: size, height: size }} className="rounded-full bg-[#CC2027] text-white text-xs font-bold flex items-center justify-center shrink-0">
+      {initials}
+    </span>
   );
 }
 
@@ -922,18 +885,54 @@ interface TopNavBarProps {
   currentView: string;
   onSelectView: (view: string) => void;
   onOpenPortal: () => void;
-  snowEnabled: boolean;
-  onToggleSnow: () => void;
 }
 
 function TopNavBar({
   currentView,
   onSelectView,
   onOpenPortal,
-  snowEnabled,
-  onToggleSnow,
 }: TopNavBarProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [authUser, setAuthUser] = useState<any>(() => readPortalUser());
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const sync = () => setAuthUser(readPortalUser());
+    sync();
+    window.addEventListener('storage', sync);
+    window.addEventListener('prosur-auth-changed', sync);
+    window.addEventListener('prosur:user-updated', sync);
+    const onDoc = (e: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) setUserMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => {
+      window.removeEventListener('storage', sync);
+      window.removeEventListener('prosur-auth-changed', sync);
+      window.removeEventListener('prosur:user-updated', sync);
+      document.removeEventListener('mousedown', onDoc);
+    };
+  }, [currentView]);
+
+  const handleOpenProfile = () => {
+    try { sessionStorage.setItem('prosur_open_profile', '1'); } catch { /* ignore */ }
+    setUserMenuOpen(false);
+    setMobileMenuOpen(false);
+    onOpenPortal();
+    window.dispatchEvent(new Event('prosur:open-profile'));
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('prosur_portal_user');
+    localStorage.removeItem('prosur_auth_token');
+    localStorage.removeItem('prosur_current_project');
+    setAuthUser(null);
+    setUserMenuOpen(false);
+    setMobileMenuOpen(false);
+    window.dispatchEvent(new Event('prosur-auth-changed'));
+    window.dispatchEvent(new Event('prosur:user-updated'));
+  };
 
   const navTabs = [
     { id: 'landing', label: 'Concurso 2026–2027' },
@@ -944,9 +943,6 @@ function TopNavBar({
 
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-gray-200/80 shadow-xs">
-      {/* Acento navideño ejecutivo en el borde superior */}
-      <div className="h-[2px] w-full bg-gradient-to-r from-[#CC2027] via-amber-400/80 to-emerald-700/80" />
-
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-4">
         {/* Marca */}
         <button
@@ -965,9 +961,8 @@ function TopNavBar({
             <span className="text-[11px] tracking-[0.14em] font-black text-gray-800 uppercase leading-tight group-hover:text-[#CC2027] transition-colors">
               Reto de IA
             </span>
-            <span className="text-[10px] tracking-wider font-semibold text-amber-700 flex items-center gap-1 mt-0.5">
-              <Sparkles className="w-3 h-3 text-amber-500" />
-              Edición Navideña · Dic 2026
+            <span className="text-[10px] tracking-wide font-medium text-gray-400 mt-0.5">
+              Grupo PROSUR
             </span>
           </div>
         </button>
@@ -1001,33 +996,52 @@ function TopNavBar({
 
         {/* Acciones Derecha Desktop + Móvil */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          {/* Toggle discreto de Nieve Navideña */}
-          <button
-            onClick={onToggleSnow}
-            aria-pressed={snowEnabled}
-            title={snowEnabled ? 'Pausar nieve navideña' : 'Activar nieve navideña'}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[10px] font-bold tracking-wider uppercase border transition-all cursor-pointer ${
-              snowEnabled
-                ? 'bg-sky-50/90 text-sky-800 border-sky-200 hover:bg-sky-100'
-                : 'bg-gray-50 text-gray-400 border-gray-200 hover:text-gray-600'
-            }`}
-          >
-            <Snowflake className={`w-3.5 h-3.5 ${snowEnabled ? 'text-sky-600' : 'text-gray-400'}`} />
-            <span className="hidden sm:inline">{snowEnabled ? 'Nieve' : 'Pausa'}</span>
-          </button>
-
-          {/* Botón Iniciar Sesión -> Portal */}
-          <button
-            onClick={() => {
-              onOpenPortal();
-              setMobileMenuOpen(false);
-            }}
-            className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full text-[11px] font-black tracking-[0.1em] uppercase text-white bg-[#CC2027] hover:bg-[#b01b21] shadow-xs hover:shadow-md active:scale-95 transition-all cursor-pointer"
-            title="Iniciar Sesión en el Portal de Proyectos"
-          >
-            <LogIn className="w-3.5 h-3.5 text-white" />
-            <span>Iniciar Sesión</span>
-          </button>
+          {authUser ? (
+            <div className="relative hidden sm:block" ref={userMenuRef}>
+              <button
+                onClick={() => setUserMenuOpen((o) => !o)}
+                className="flex items-center gap-2.5 pl-1 pr-3 py-1 rounded-full border border-gray-200 hover:border-gray-300 bg-white hover:bg-gray-50 transition-colors cursor-pointer"
+                aria-haspopup="menu"
+                aria-expanded={userMenuOpen}
+              >
+                <UserAvatar user={authUser} size={32} />
+                <span className="hidden md:flex flex-col items-start leading-tight text-left max-w-[160px]">
+                  <span className="text-xs font-semibold text-gray-900 truncate max-w-full">{authUser.name || authUser.email}</span>
+                  <span className="text-[10px] text-gray-500 truncate max-w-full">{companyLabel(authUser)}</span>
+                </span>
+                <ChevronRight className={`w-3.5 h-3.5 text-gray-400 transition-transform ${userMenuOpen ? 'rotate-90' : ''}`} />
+              </button>
+              {userMenuOpen && (
+                <div role="menu" className="absolute right-0 mt-2 w-60 bg-white border border-gray-200 rounded-xl shadow-xl py-1.5 animate-in fade-in slide-in-from-top-1 duration-150">
+                  <div className="px-4 py-2.5 border-b border-gray-100">
+                    <p className="text-sm font-semibold text-gray-900 truncate">{authUser.name || authUser.email}</p>
+                    <p className="text-xs text-gray-500 truncate">{companyLabel(authUser)}</p>
+                  </div>
+                  <button role="menuitem" onClick={() => { setUserMenuOpen(false); onOpenPortal(); }} className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2.5 cursor-pointer">
+                    <Layout className="w-4 h-4 text-gray-400" /> Ir a Mi Portal
+                  </button>
+                  <button role="menuitem" onClick={handleOpenProfile} className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2.5 cursor-pointer">
+                    <ShieldCheck className="w-4 h-4 text-gray-400" /> Configurar Perfil y 2FA
+                  </button>
+                  <button role="menuitem" onClick={handleLogout} className="w-full text-left px-4 py-2.5 text-sm text-[#CC2027] hover:bg-red-50 flex items-center gap-2.5 border-t border-gray-100 cursor-pointer">
+                    <LogIn className="w-4 h-4 rotate-180" /> Cerrar Sesión
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <button
+              onClick={() => {
+                onOpenPortal();
+                setMobileMenuOpen(false);
+              }}
+              className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-white bg-[#CC2027] hover:bg-[#b01b21] shadow-xs hover:shadow-md active:scale-95 transition-all cursor-pointer"
+              title="Iniciar Sesión en el Portal de Proyectos"
+            >
+              <LogIn className="w-3.5 h-3.5 text-white" />
+              <span>Iniciar Sesión</span>
+            </button>
+          )}
 
           {/* Botón Menú Móvil (< lg) */}
           <button
@@ -1043,14 +1057,17 @@ function TopNavBar({
       {/* Menú Desplegable Móvil */}
       {mobileMenuOpen && (
         <div className="lg:hidden bg-white border-t border-gray-100 px-5 py-4 shadow-lg animate-in fade-in slide-in-from-top-2 duration-200">
-          <div className="flex items-center justify-between pb-3 mb-3 border-b border-gray-100">
-            <span className="text-[10px] font-bold tracking-widest uppercase text-amber-700 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              Edición Navideña · Dic 2026
-            </span>
-          </div>
+          {authUser && (
+            <div className="flex items-center gap-3 pb-3 mb-3 border-b border-gray-100">
+              <UserAvatar user={authUser} size={36} />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-gray-900 truncate">{authUser.name || authUser.email}</p>
+                <p className="text-xs text-gray-500 truncate">{companyLabel(authUser)}</p>
+              </div>
+            </div>
+          )}
 
-          <nav className="flex flex-col space-y-1.5 text-[11px] font-bold tracking-[0.11em] uppercase text-gray-600">
+          <nav className="flex flex-col space-y-1.5 text-xs font-semibold text-gray-700">
             {navTabs.map((tab) => {
               const isActive = currentView === tab.id;
               return (
@@ -1062,7 +1079,7 @@ function TopNavBar({
                   }}
                   className={`py-2.5 px-3 rounded-xl text-left flex items-center justify-between transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-red-50 text-[#CC2027] font-black'
+                      ? 'bg-red-50 text-[#CC2027] font-bold'
                       : 'hover:bg-gray-50 hover:text-gray-900'
                   }`}
                 >
@@ -1073,24 +1090,53 @@ function TopNavBar({
             })}
 
             {currentView === 'landing' && (
-              <div className="pt-2 mt-2 border-t border-gray-100 grid grid-cols-2 gap-1.5 text-[10px]">
+              <div className="pt-2 mt-2 border-t border-gray-100 grid grid-cols-2 gap-1.5 text-xs">
                 <a href="#proposito" onClick={() => setMobileMenuOpen(false)} className="py-2 px-2.5 rounded-lg bg-gray-50 hover:text-[#CC2027]">Propósito</a>
                 <a href="#categorias" onClick={() => setMobileMenuOpen(false)} className="py-2 px-2.5 rounded-lg bg-gray-50 hover:text-[#CC2027]">5 Categorías</a>
                 <a href="#scorecard" onClick={() => setMobileMenuOpen(false)} className="py-2 px-2.5 rounded-lg bg-gray-50 hover:text-[#CC2027]">Scorecard</a>
-                <a href="#premios" onClick={() => setMobileMenuOpen(false)} className="py-2 px-2.5 rounded-lg bg-gray-50 text-[#CC2027]">Premios ★</a>
+                <a href="#premios" onClick={() => setMobileMenuOpen(false)} className="py-2 px-2.5 rounded-lg bg-gray-50 text-[#CC2027]">Premios</a>
               </div>
             )}
 
-            <button
-              onClick={() => {
-                onOpenPortal();
-                setMobileMenuOpen(false);
-              }}
-              className="w-full mt-3 py-3 px-4 rounded-xl bg-[#CC2027] hover:bg-[#b01b21] text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm cursor-pointer"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>Iniciar Sesión · Portal</span>
-            </button>
+            {authUser ? (
+              <div className="pt-2 mt-2 border-t border-gray-100 flex flex-col gap-2">
+                <button
+                  onClick={() => {
+                    onOpenPortal();
+                    setMobileMenuOpen(false);
+                  }}
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#CC2027] hover:bg-[#b01b21] text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+                >
+                  <Layout className="w-4 h-4" />
+                  <span>Ir a Mi Portal</span>
+                </button>
+                <button
+                  onClick={handleOpenProfile}
+                  className="w-full py-2.5 px-4 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <ShieldCheck className="w-4 h-4 text-gray-600" />
+                  <span>Configurar Perfil y 2FA</span>
+                </button>
+                <button
+                  onClick={handleLogout}
+                  className="w-full py-2.5 px-4 rounded-xl bg-gray-100 hover:bg-red-50 text-[#CC2027] font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <LogIn className="w-4 h-4 rotate-180" />
+                  <span>Cerrar Sesión</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => {
+                  onOpenPortal();
+                  setMobileMenuOpen(false);
+                }}
+                className="w-full mt-3 py-3 px-4 rounded-xl bg-[#CC2027] hover:bg-[#b01b21] text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+              >
+                <LogIn className="w-4 h-4" />
+                <span>Iniciar Sesión · Portal</span>
+              </button>
+            )}
           </nav>
         </div>
       )}
@@ -1106,19 +1152,6 @@ export default function App() {
   const [portalCategory, setPortalCategory] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<any>(null);
   const [showEnrollModal, setShowEnrollModal] = useState(false);
-  const [snowEnabled, setSnowEnabled] = useState(() => {
-    const saved = localStorage.getItem('prosur_christmas_snow');
-    if (saved !== null) return saved === 'true';
-    return !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  });
-
-  const handleToggleSnow = () => {
-    setSnowEnabled((prev) => {
-      const next = !prev;
-      localStorage.setItem('prosur_christmas_snow', String(next));
-      return next;
-    });
-  };
 
   const handleSetView = (view: string) => {
     localStorage.setItem('prosur_current_view', view);
@@ -1150,13 +1183,10 @@ export default function App() {
   if (currentView === 'previous-edition') {
     return (
       <div className="min-h-screen bg-[#f9fafb] text-[#1a1a1a] font-sans antialiased selection:bg-red-600 selection:text-white">
-        <ChristmasSnow enabled={snowEnabled} />
         <TopNavBar
           currentView={currentView}
           onSelectView={handleSetView}
           onOpenPortal={handleOpenPortal}
-          snowEnabled={snowEnabled}
-          onToggleSnow={handleToggleSnow}
         />
         <PreviousEdition setView={handleSetView} />
       </div>
@@ -1165,31 +1195,23 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-white text-[#1a1a1a] font-sans antialiased selection:bg-red-600 selection:text-white">
-      <ChristmasSnow enabled={snowEnabled} />
-
       <TopNavBar
         currentView={currentView}
         onSelectView={handleSetView}
         onOpenPortal={handleOpenPortal}
-        snowEnabled={snowEnabled}
-        onToggleSnow={handleToggleSnow}
       />
 
       {/* Sub-nav de secciones del Concurso */}
       <div className="border-b border-gray-100 hidden md:block bg-white">
-        <div className="max-w-[1600px] mx-auto px-6 h-11 flex items-center justify-between text-[10px] font-bold tracking-[0.1em] uppercase text-gray-400">
+        <div className="max-w-[1600px] mx-auto px-6 h-11 flex items-center justify-between text-[11px] font-semibold tracking-wide text-gray-500">
           <div className="flex items-center gap-8">
-            <span className="text-[#1a1a1a]">CONVOCATORIA 2026–2027</span>
-            <a href="#proposito" className="hover:text-[#E30613] transition-colors">PROPÓSITO</a>
-            <a href="#categorias" className="hover:text-[#E30613] transition-colors">5 CATEGORÍAS</a>
-            <a href="#scorecard" className="hover:text-[#E30613] transition-colors">100 PUNTOS</a>
-            <a href="#premios" className="hover:text-[#E30613] transition-colors text-[#CC2027]">PREMIOS</a>
-            <a href="#etapas" className="hover:text-[#E30613] transition-colors">ETAPAS</a>
+            <span className="text-[#1a1a1a] font-bold">Convocatoria 2026–2027</span>
+            <a href="#proposito" className="hover:text-[#E30613] transition-colors">Propósito</a>
+            <a href="#categorias" className="hover:text-[#E30613] transition-colors">5 Categorías</a>
+            <a href="#scorecard" className="hover:text-[#E30613] transition-colors">100 Puntos</a>
+            <a href="#premios" className="hover:text-[#E30613] transition-colors text-[#CC2027]">Premios</a>
+            <a href="#etapas" className="hover:text-[#E30613] transition-colors">Etapas</a>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
-            <Snowflake className="w-3 h-3 text-emerald-700" />
-            Felices Fiestas · Grupo PROSUR
-          </span>
         </div>
       </div>
 
@@ -1224,7 +1246,7 @@ export default function App() {
             className="absolute inset-0 w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-[2s]"
           />
           <div className="absolute inset-0 flex items-end justify-center pb-20 z-20">
-            <h1 className="text-white text-5xl md:text-7xl font-bold tracking-tight">LA IDEA</h1>
+            <h1 className="text-white text-3xl md:text-5xl font-bold tracking-tight">LA IDEA</h1>
           </div>
         </div>
         
@@ -1236,7 +1258,7 @@ export default function App() {
             className="absolute inset-0 w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-[2s]"
           />
           <div className="absolute inset-0 flex items-end justify-center pb-20 z-20">
-            <h1 className="text-white text-5xl md:text-7xl font-bold tracking-tight">EL IMPACTO</h1>
+            <h1 className="text-white text-3xl md:text-5xl font-bold tracking-tight">EL IMPACTO</h1>
           </div>
         </div>
       </section>
@@ -1244,8 +1266,8 @@ export default function App() {
       {/* Purpose / Intro Section */}
       <section id="proposito" className="py-24 max-w-[1600px] mx-auto px-6">
         <div className="max-w-4xl">
-          <h2 className="text-4xl md:text-6xl font-bold tracking-tight mb-8">AQUÍ SE PREMIA EL IMPACTO PROBADO, NO LA IDEA.</h2>
-          <p className="text-xl md:text-2xl text-gray-500 leading-relaxed font-light mb-12">
+          <h2 className="text-2xl md:text-4xl font-bold tracking-tight mb-8">AQUÍ SE PREMIA EL IMPACTO PROBADO, NO LA IDEA.</h2>
+          <p className="text-lg md:text-xl text-gray-500 leading-relaxed font-normal mb-12">
             Solo participan proyectos que ya funcionan en un proceso real dentro de Grupo PROSUR y generan ahorro verificable. No califican conceptos ni prototipos aislados.
           </p>
           
@@ -1272,7 +1294,7 @@ export default function App() {
       {/* Categories Grid */}
       <section id="categorias" className="py-24 bg-[#f9f9f9]">
         <div className="max-w-[1600px] mx-auto px-6">
-          <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-16 uppercase">5 Categorías Oficiales</h2>
+          <h2 className="text-2xl md:text-3xl font-bold tracking-tight mb-16">5 Categorías Oficiales</h2>
           
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-16">
             {[
@@ -1395,7 +1417,7 @@ export default function App() {
       <section id="scorecard" className="py-24 max-w-[1600px] mx-auto px-6 border-b border-gray-100">
         <div className="flex flex-col lg:flex-row gap-16">
           <div className="lg:w-1/3">
-            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-6 uppercase">Scorecard<br/>100 Puntos</h2>
+            <h2 className="text-2xl md:text-3xl font-bold tracking-tight mb-6">Scorecard<br/>100 Puntos</h2>
             <p className="text-gray-500 text-sm leading-relaxed mb-8">
               La evaluación del jurado se centrará objetivamente en resultados medibles, priorizando el impacto económico y la eficiencia operativa.
             </p>
@@ -1455,7 +1477,7 @@ export default function App() {
             <span className="text-[#E30613] text-[11px] font-bold tracking-[0.15em] uppercase block mb-3">
               Reconocimiento Oficial
             </span>
-            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-6 uppercase">
+            <h2 className="text-2xl md:text-3xl font-bold tracking-tight mb-6">
               Bolsa de<br/>Premios
             </h2>
             <p className="text-gray-500 text-sm leading-relaxed mb-8">
@@ -1485,7 +1507,7 @@ export default function App() {
                   Premios Finales por Categoría (A, B, C, D y E)
                 </h3>
               </div>
-              <span className="text-xs text-gray-400 font-mono hidden sm:inline">
+              <span className="text-xs text-gray-400 hidden sm:inline">
                 Acumulable con Fase 2
               </span>
             </div>
@@ -1498,7 +1520,7 @@ export default function App() {
                     <span className="text-[#E30613] text-[11px] font-bold tracking-widest uppercase block mb-1">01</span>
                     <h4 className="text-lg font-bold text-gray-900">1er Lugar</h4>
                   </div>
-                  <span className="text-3xl font-light text-gray-900 font-mono">$15,000</span>
+                  <span className="text-2xl font-semibold text-gray-900">$15,000</span>
                 </div>
                 <p className="text-gray-500 text-xs leading-relaxed mt-3">
                   Premio económico directo al proyecto mejor evaluado de cada una de las 5 categorías oficiales.
@@ -1511,7 +1533,7 @@ export default function App() {
                     <span className="text-gray-400 text-[11px] font-bold tracking-widest uppercase block mb-1">02</span>
                     <h4 className="text-lg font-bold text-gray-900">2do Lugar</h4>
                   </div>
-                  <span className="text-3xl font-light text-gray-900 font-mono">$10,000</span>
+                  <span className="text-2xl font-semibold text-gray-900">$10,000</span>
                 </div>
                 <p className="text-gray-500 text-xs leading-relaxed mt-3">
                   Reconocimiento al segundo lugar con métricas probadas de eficiencia y escalabilidad.
@@ -1524,7 +1546,7 @@ export default function App() {
                     <span className="text-gray-400 text-[11px] font-bold tracking-widest uppercase block mb-1">03</span>
                     <h4 className="text-lg font-bold text-gray-900">3er Lugar</h4>
                   </div>
-                  <span className="text-3xl font-light text-gray-900 font-mono">$5,000</span>
+                  <span className="text-2xl font-semibold text-gray-900">$5,000</span>
                 </div>
                 <p className="text-gray-500 text-xs leading-relaxed mt-3">
                   Distinción al tercer lugar con adopción en proceso operativo real.
@@ -1553,7 +1575,7 @@ export default function App() {
       {/* Profile/Timeline Section */}
       <section id="etapas" className="pt-24 bg-white">
         <div className="max-w-[1600px] mx-auto px-6 mb-16">
-          <h2 className="text-3xl md:text-5xl font-bold tracking-tight uppercase">Cronograma</h2>
+          <h2 className="text-2xl md:text-3xl font-bold tracking-tight">Cronograma</h2>
         </div>
         
         <div className="w-full h-[60vh] relative mb-16">

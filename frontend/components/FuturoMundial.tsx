@@ -193,7 +193,7 @@ export default function FuturoMundial({ setView }: FuturoMundialProps) {
 
   const [activeFilter, setActiveFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [activeSection, setActiveSection] = useState<'all' | 'ia-2026' | 'harness' | 'wef'>('all');
+  const [activeSection, setActiveSection] = useState<'all' | 'ia-2026' | 'harness' | 'wef'>('ia-2026');
   const [selectedLayer, setSelectedLayer] = useState<number>(0);
   const [selectedHookEvent, setSelectedHookEvent] = useState<string>('PreToolUse');
   const [hookSimScenario, setHookSimScenario] = useState<'safe' | 'blocked' | 'test-fail'>('blocked');
@@ -418,37 +418,21 @@ export default function FuturoMundial({ setView }: FuturoMundialProps) {
       <main className="max-w-[1600px] mx-auto p-6 lg:p-10 space-y-12">
 
         {/* Encabezado Institucional + Selector Ejecutivo */}
-        <div className="pb-8 border-b border-gray-200 space-y-6">
-          <div className="flex flex-wrap items-center gap-2.5 text-[11px] tracking-wider uppercase font-semibold text-gray-500">
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#CC2027] animate-pulse"></span>
-              <span className="text-gray-900 font-bold tracking-widest">OBSERVATORIO ESTRATÉGICO PROSUR</span>
-            </div>
-            <span className="text-gray-300">/</span>
-            <span className="text-gray-600">FRONTERA IA Q4 2026</span>
-            <span className="text-gray-300">/</span>
-            <span className="text-gray-600">STACK AGÉNTICO (HARNESS → HOOKS)</span>
-            <span className="text-gray-300">/</span>
-            <span className="text-gray-500">WEF FUTURE OF JOBS 2025–2030</span>
-            <span className="ml-auto text-[10px] text-emerald-700 font-mono font-bold tracking-normal bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200">
-              EDICIÓN DICIEMBRE 2026
-            </span>
-          </div>
-
+        <div className="pb-6 border-b border-gray-200 space-y-5">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-            <div className="max-w-4xl">
-              <h1 className="text-3xl sm:text-5xl font-black text-[#111827] tracking-tight uppercase leading-[1.08]">
-                Frontera IA 2026 &amp; <span className="text-[#CC2027]">Futuro del Trabajo</span>
+            <div className="max-w-3xl">
+              <p className="text-sm text-gray-500 mb-1">Observatorio Estratégico Prosur · Diciembre 2026</p>
+              <h1 className="text-2xl sm:text-3xl font-bold text-[#111827] tracking-tight">
+                Frontera IA 2026 y <span className="text-[#CC2027]">futuro del trabajo</span>
               </h1>
-              <p className="text-sm sm:text-base text-gray-600 mt-3 font-normal leading-relaxed">
-                Inteligencia actualizada a diciembre de 2026: lanzamientos de modelos frontera, la transición hacia la ingeniería de <strong>Agent Harnesses</strong>, <strong>MCP</strong>, <strong>Skills</strong> y <strong>Hooks deterministas</strong>, junto con las proyecciones laborales globales del Foro Económico Mundial.
+              <p className="text-sm sm:text-base text-gray-600 mt-2 leading-relaxed">
+                Modelos frontera, agent harnesses, MCP, skills y hooks, junto con las proyecciones laborales del Foro Económico Mundial.
               </p>
             </div>
 
             {/* Navegador de Pilares */}
             <div className="flex flex-wrap gap-1.5 bg-gray-100 p-1.5 rounded-xl border border-gray-200 shrink-0">
               {[
-                { id: 'all', label: 'Vista Completa' },
                 { id: 'ia-2026', label: 'Radar IA Q4 2026' },
                 { id: 'harness', label: 'Harness → Hooks' },
                 { id: 'wef', label: 'Empleo WEF 2030' }
@@ -456,7 +440,7 @@ export default function FuturoMundial({ setView }: FuturoMundialProps) {
                 <button
                   key={tab.id}
                   onClick={() => setActiveSection(tab.id as any)}
-                  className={`px-3.5 py-2 rounded-lg text-xs font-bold tracking-wide transition-all cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer ${
                     activeSection === tab.id
                       ? 'bg-[#111827] text-white shadow-xs'
                       : 'text-gray-600 hover:text-gray-900 hover:bg-white/60'

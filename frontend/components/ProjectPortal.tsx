@@ -370,7 +370,7 @@ const authApi = async (path: string, body: any) => {
 };
 
 export default function ProjectPortal({ onBack, initialCategory }: ProjectPortalProps) {
-  const [currentUser, setCurrentUser] = useState<{ email: string; name: string; role: 'participant' | 'admin' | 'guest'; companyId: string; twoFactorEnabled?: boolean } | null>(() => {
+  const [currentUser, setCurrentUser] = useState<{ email: string; name: string; role: 'participant' | 'admin' | 'guest'; companyId: string; twoFactorEnabled?: boolean; avatar?: string } | null>(() => {
     const saved = localStorage.getItem('prosur_portal_user');
     if (saved) {
       try {
@@ -435,6 +435,34 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
   const [authBusy, setAuthBusy] = useState(false);
   const [recoverChallengeId, setRecoverChallengeId] = useState('');
   const [twoFABusy, setTwoFABusy] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
+  const [userAvatar, setUserAvatar] = useState<string>('');
+  const [profilePw, setProfilePw] = useState('');
+  const [profileMsg, setProfileMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!currentUser?.email) { setUserAvatar(''); return; }
+    try {
+      const map = JSON.parse(localStorage.getItem('prosur_user_avatars') || '{}');
+      setUserAvatar(currentUser.avatar || map[currentUser.email.toLowerCase().trim()] || '');
+    } catch { setUserAvatar(currentUser.avatar || ''); }
+  }, [currentUser?.email]);
+
+  useEffect(() => {
+    if (currentUser && sessionStorage.getItem('prosur_open_profile') === '1') {
+      sessionStorage.removeItem('prosur_open_profile');
+      setProfileMsg(null);
+      setShowProfile(true);
+    }
+    const onOpenProfile = () => {
+      if (currentUser) {
+        setProfileMsg(null);
+        setShowProfile(true);
+      }
+    };
+    window.addEventListener('prosur:open-profile', onOpenProfile);
+    return () => window.removeEventListener('prosur:open-profile', onOpenProfile);
+  }, [currentUser?.email]);
 
   useEffect(() => {
     if (otpCooldown <= 0) return;
@@ -1301,10 +1329,10 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
     setOtpInput('');
     setOtpCooldown(30);
     setAuthStep('otp');
-    setRecoverStatusMsg({ type: 'success', text: `Enviamos un c\u00f3digo de 6 d\u00edgitos a ${email}. Revisa tu bandeja o spam.` });
+    setRecoverStatusMsg({ type: 'success', text: `Enviamos un código de 6 dígitos a ${email}. Revisa tu bandeja o spam.` });
   };
 
-  // Completa el inicio de sesi\u00f3n con el usuario y token entregados por el backend
+  // Completa el inicio de sesión con el usuario y token entregados por el backend
   const completeSession = (user: any, token: string) => {
     localStorage.setItem(AUTH_TOKEN_KEY, token);
     const normalizedEmail = String(user.email).toLowerCase().trim();
@@ -1343,7 +1371,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
     setHasUnsavedChanges(false);
   };
 
-  // Tras confirmar el correo: crea el proyecto inicial (Supabase + local) y abre sesi\u00f3n
+  // Tras confirmar el correo: crea el proyecto inicial (Supabase + local) y abre sesión
   const finalizeRegistration = async (user: any, token: string) => {
     localStorage.setItem(AUTH_TOKEN_KEY, token);
     const email = String(user.email);
@@ -1368,7 +1396,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
       return updated;
     });
 
-    // La contrase\u00f1a ya NO se guarda en texto plano: solo perfil en Supabase
+    // La contraseña ya NO se guarda en texto plano: solo perfil en Supabase
     try {
       await supabase.from('registered_users').upsert({
         id: userRecord.id,
@@ -1391,7 +1419,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
       categoryId: authCategory,
       targetCompanies: company === 'multiempresa' ? authTargetCompanies : undefined,
       userId: email,
-      members: [{ id: 'm-' + Date.now(), name: cleanName, role: 'L\u00edder de Proyecto', email, phone: '', company }],
+      members: [{ id: 'm-' + Date.now(), name: cleanName, role: 'Líder de Proyecto', email, phone: '', company }],
       updatedAt: new Date().toISOString()
     };
 
@@ -1470,11 +1498,11 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
       const dupProj = allProjects.find(p => p.userId?.toLowerCase().trim() === normalizedEmail);
       if (dupUser || dupProj || isAdminEmailAddr(normalizedEmail)) {
         setAuthMode('login');
-        setRecoverStatusMsg({ type: 'error', text: `El correo "${email}" ya tiene una cuenta. Inicia sesi\u00f3n y usa \u00ab+ Inscribir Otro Proyecto\u00bb dentro de tu panel.` });
+        setRecoverStatusMsg({ type: 'error', text: `El correo "${email}" ya tiene una cuenta. Inicia sesión y usa «+ Inscribir Otro Proyecto» dentro de tu panel.` });
         return;
       }
       if (!authPassword || authPassword.length < 6) {
-        setRecoverStatusMsg({ type: 'error', text: 'Usa una contrase\u00f1a de al menos 6 caracteres para proteger tu proyecto.' });
+        setRecoverStatusMsg({ type: 'error', text: 'Usa una contraseña de al menos 6 caracteres para proteger tu proyecto.' });
         return;
       }
       setAuthBusy(true);
@@ -1501,9 +1529,9 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
       return;
     }
 
-    // Inicio de sesi\u00f3n
+    // Inicio de sesión
     if (!authPassword) {
-      setRecoverStatusMsg({ type: 'error', text: 'Ingresa tu contrase\u00f1a para continuar.' });
+      setRecoverStatusMsg({ type: 'error', text: 'Ingresa tu contraseña para continuar.' });
       return;
     }
     setAuthBusy(true);
@@ -1520,14 +1548,14 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
           return;
         }
       }
-      // Cuentas legadas (solo en Supabase/local) a\u00fan no est\u00e1n en el backend: fallback + migraci\u00f3n perezosa.
-      // Nunca para administradores ni cuando el backend indica contrase\u00f1a incorrecta de una cuenta conocida.
+      // Cuentas legadas (solo en Supabase/local) aún no están en el backend: fallback + migración perezosa.
+      // Nunca para administradores ni cuando el backend indica contraseña incorrecta de una cuenta conocida.
       const legacyAcc = allUsers.find(u => u.email?.toLowerCase().trim() === normalizedEmail);
       if (r.status === 401 && r.data?.code !== 'bad_password' && !isAdminEmailAddr(normalizedEmail) && legacyAcc?.password && legacyAcc.role !== 'admin') {
         await handleLegacyAuth();
         return;
       }
-      setRecoverStatusMsg({ type: 'error', text: r.data?.error || 'Correo o contrase\u00f1a incorrectos.' });
+      setRecoverStatusMsg({ type: 'error', text: r.data?.error || 'Correo o contraseña incorrectos.' });
     } finally {
       setAuthBusy(false);
     }
@@ -1538,7 +1566,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
     if (!otpState || authBusy) return;
     const code = otpInput.replace(/\D/g, '');
     if (code.length !== 6) {
-      setRecoverStatusMsg({ type: 'error', text: 'Ingresa los 6 d\u00edgitos del c\u00f3digo.' });
+      setRecoverStatusMsg({ type: 'error', text: 'Ingresa los 6 dígitos del código.' });
       return;
     }
     setAuthBusy(true);
@@ -1549,7 +1577,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
         else completeSession(r.data.user, r.data.token);
         return;
       }
-      setRecoverStatusMsg({ type: 'error', text: r.unavailable ? 'Servicio no disponible. Intenta nuevamente en unos minutos.' : (r.data?.error || 'C\u00f3digo incorrecto.') });
+      setRecoverStatusMsg({ type: 'error', text: r.unavailable ? 'Servicio no disponible. Intenta nuevamente en unos minutos.' : (r.data?.error || 'Código incorrecto.') });
     } finally {
       setAuthBusy(false);
     }
@@ -1563,10 +1591,10 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
       if (r.ok) {
         setOtpCooldown(30);
         setOtpInput('');
-        setRecoverStatusMsg({ type: 'success', text: 'Te enviamos un nuevo c\u00f3digo.' });
+        setRecoverStatusMsg({ type: 'success', text: 'Te enviamos un nuevo código.' });
       } else {
         if (r.status === 429) setOtpCooldown(30);
-        setRecoverStatusMsg({ type: 'error', text: r.data?.error || 'No se pudo reenviar el c\u00f3digo.' });
+        setRecoverStatusMsg({ type: 'error', text: r.data?.error || 'No se pudo reenviar el código.' });
       }
     } finally {
       setAuthBusy(false);
@@ -1580,21 +1608,99 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
     setRecoverStatusMsg(null);
   };
 
+  const compressAvatar = (file: File): Promise<string> => new Promise((resolve, reject) => {
+    if (!file.type.startsWith('image/')) { reject(new Error('Selecciona un archivo de imagen.')); return; }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Imagen no válida.'));
+      img.onload = () => {
+        const size = 150;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) { reject(new Error('Tu navegador no soporta esta función.')); return; }
+        const side = Math.min(img.width, img.height);
+        ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', 0.8));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+
+  const persistAvatar = (dataUrl: string) => {
+    if (!currentUser) return;
+    const key = currentUser.email.toLowerCase().trim();
+    try {
+      const map = JSON.parse(localStorage.getItem('prosur_user_avatars') || '{}');
+      if (dataUrl) map[key] = dataUrl; else delete map[key];
+      localStorage.setItem('prosur_user_avatars', JSON.stringify(map));
+    } catch { /* ignore */ }
+    const updated = { ...currentUser, avatar: dataUrl || undefined };
+    setCurrentUser(updated);
+    localStorage.setItem('prosur_portal_user', JSON.stringify(updated));
+    setUserAvatar(dataUrl);
+    window.dispatchEvent(new Event('prosur:user-updated'));
+    window.dispatchEvent(new Event('prosur-auth-changed'));
+    if (currentUser.role !== 'admin') {
+      fetch('/api/users', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ email: key, avatar: dataUrl })
+      }).catch(() => {});
+    }
+  };
+
+  const handleAvatarFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      persistAvatar(await compressAvatar(file));
+      setProfileMsg({ type: 'success', text: 'Foto actualizada.' });
+    } catch (err: any) {
+      setProfileMsg({ type: 'error', text: err?.message || 'No se pudo procesar la foto.' });
+    }
+  };
+
+  // Aplica el cambio de 2FA; si la sesión es antigua (sin token) pide la contraseña una vez
   const handleToggle2FA = async () => {
     if (!currentUser || currentUser.role === 'admin' || twoFABusy) return;
     if (!localStorage.getItem(AUTH_TOKEN_KEY)) {
-      alert('Cierra sesi\u00f3n e inicia de nuevo para poder activar la verificaci\u00f3n en dos pasos.');
-      return;
+      if (!profilePw) {
+        setProfileMsg({ type: 'error', text: 'Por seguridad, confirma tu contraseña una vez para activar este ajuste.' });
+        setShowProfile(true);
+        return;
+      }
     }
     setTwoFABusy(true);
     try {
+      if (!localStorage.getItem(AUTH_TOKEN_KEY)) {
+        const lr = await authApi('login', { email: currentUser.email, password: profilePw });
+        if (lr.ok && lr.data?.token && !lr.data.requires2FA) {
+          localStorage.setItem(AUTH_TOKEN_KEY, lr.data.token);
+        } else if (lr.ok && lr.data?.requires2FA) {
+          setProfileMsg({ type: 'error', text: 'Tu cuenta ya requiere verificación: cierra sesión e inicia de nuevo con tu código.' });
+          return;
+        } else {
+          setProfileMsg({ type: 'error', text: lr.data?.error || 'No se pudo validar tu contraseña. Intenta de nuevo.' });
+          return;
+        }
+      }
+      setProfilePw('');
       const r = await authApi('toggle-2fa', { enabled: !currentUser.twoFactorEnabled });
       if (r.ok && typeof r.data?.twoFactorEnabled === 'boolean') {
         const updated = { ...currentUser, twoFactorEnabled: r.data.twoFactorEnabled };
         setCurrentUser(updated);
         localStorage.setItem('prosur_portal_user', JSON.stringify(updated));
+        window.dispatchEvent(new Event('prosur:user-updated'));
+        window.dispatchEvent(new Event('prosur-auth-changed'));
+        setProfileMsg({ type: 'success', text: r.data.twoFactorEnabled ? 'Verificación en dos pasos activada. Te pediremos un código por correo al iniciar sesión.' : 'Verificación en dos pasos desactivada.' });
       } else {
-        alert(r.data?.error || 'No se pudo actualizar la verificaci\u00f3n en dos pasos. Vuelve a iniciar sesi\u00f3n.');
+        setProfileMsg({ type: 'error', text: r.data?.error || 'No se pudo actualizar. Vuelve a iniciar sesión e inténtalo de nuevo.' });
       }
     } finally {
       setTwoFABusy(false);
@@ -1612,7 +1718,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
     setRecoverStatusMsg(null);
     setIsRecovering(true);
     try {
-      // Sincroniza perfil legado (sin contrase\u00f1a) para que el backend pueda validar la cuenta
+      // Sincroniza perfil legado (sin contraseña) para que el backend pueda validar la cuenta
       const legacyAcc = allUsers.find(u => u.email?.toLowerCase().trim() === email);
       if (legacyAcc) {
         const { password: _pw, ...profile } = legacyAcc;
@@ -1625,9 +1731,9 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
         setRecoverChallengeId(r.data.challengeId);
         setRecoverCodeInput('');
         setRecoverStep('verify');
-        setRecoverStatusMsg({ type: 'success', text: `Si ${email} est\u00e1 registrado, enviamos un c\u00f3digo de 6 d\u00edgitos. Revisa tu bandeja o spam.` });
+        setRecoverStatusMsg({ type: 'success', text: `Si ${email} está registrado, enviamos un código de 6 dígitos. Revisa tu bandeja o spam.` });
       } else {
-        setRecoverStatusMsg({ type: 'error', text: r.data?.error || 'No fue posible enviar el c\u00f3digo. Intenta m\u00e1s tarde.' });
+        setRecoverStatusMsg({ type: 'error', text: r.data?.error || 'No fue posible enviar el código. Intenta más tarde.' });
       }
     } finally {
       setIsRecovering(false);
@@ -1639,7 +1745,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
     const email = authEmail.trim().toLowerCase();
     if (!recoverChallengeId) { await legacyConfirmPasswordReset(e); return; }
     if (!recoverNewPassword || recoverNewPassword.length < 6) {
-      setRecoverStatusMsg({ type: 'error', text: 'La nueva contrase\u00f1a debe tener al menos 6 caracteres.' });
+      setRecoverStatusMsg({ type: 'error', text: 'La nueva contraseña debe tener al menos 6 caracteres.' });
       return;
     }
     setIsRecovering(true);
@@ -1651,10 +1757,10 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
         newPassword: recoverNewPassword
       });
       if (!r.ok) {
-        setRecoverStatusMsg({ type: 'error', text: r.unavailable ? 'Servicio no disponible. Intenta nuevamente.' : (r.data?.error || 'C\u00f3digo incorrecto o expirado.') });
+        setRecoverStatusMsg({ type: 'error', text: r.unavailable ? 'Servicio no disponible. Intenta nuevamente.' : (r.data?.error || 'Código incorrecto o expirado.') });
         return;
       }
-      // Invalida la contrase\u00f1a legada en texto plano (cache local y Supabase)
+      // Invalida la contraseña legada en texto plano (cache local y Supabase)
       const known = allUsers.find(u => u.email?.toLowerCase().trim() === email);
       if (known) {
         setAllUsers(prev => {
@@ -1680,7 +1786,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
       setRecoverNewPassword('');
       setRecoverStep('request');
       setAuthMode('login');
-      setRecoverStatusMsg({ type: 'success', text: '\u00a1Contrase\u00f1a actualizada! Ya puedes iniciar sesi\u00f3n con tu nueva contrase\u00f1a.' });
+      setRecoverStatusMsg({ type: 'success', text: '¡Contraseña actualizada! Ya puedes iniciar sesión con tu nueva contraseña.' });
     } finally {
       setIsRecovering(false);
     }
@@ -2108,6 +2214,8 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
     localStorage.removeItem('prosur_portal_user');
     localStorage.removeItem(AUTH_TOKEN_KEY);
     localStorage.removeItem('prosur_current_project');
+    window.dispatchEvent(new Event('prosur:user-updated'));
+    window.dispatchEvent(new Event('prosur-auth-changed'));
     setAuthStep('form');
     setOtpState(null);
     setOtpInput('');
@@ -2627,42 +2735,64 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
           <div className="flex items-center gap-3 sm:gap-5">
             <button 
               onClick={onBack}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-gray-50 hover:bg-gray-100 text-gray-700 hover:text-[#CC2027] border border-gray-200 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+              className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-gray-50 hover:bg-gray-100 text-gray-700 hover:text-[#CC2027] border border-gray-200 text-xs font-semibold transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" /> 
-              <span>Volver a la Landing</span>
+              <span>Volver al Inicio</span>
             </button>
             <div className="h-6 w-[1px] bg-gray-200 hidden sm:block"></div>
             <img src="/logoprosur.png" alt="Grupo PROSUR" className="h-8 sm:h-9 w-auto object-contain" />
             <div className="hidden md:block border-l border-gray-200 pl-4">
-              <span className="text-[12px] tracking-widest font-black text-[#111827] uppercase block">
-                PORTAL DE REGISTRO & SEGUIMIENTO
+              <span className="text-sm font-bold text-[#111827] tracking-tight block leading-tight">
+                Portal de Registro y Seguimiento
               </span>
-              <span className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">
+              <span className="text-[11px] text-gray-500 font-medium">
                 Reto de Inteligencia Artificial 2026–2027
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            {currentUser ? (
-              <div className="flex items-center gap-3">
-                <div className="text-right hidden sm:block">
-                  <div className="text-xs font-black text-gray-900 leading-tight">
-                    {(currentUser?.name || currentUser?.email || 'Usuario').replace(/\s*\(.*?\)/g, '').trim()}
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            {currentUser ? (() => {
+              const cleanDisplayName = (currentUser.name || currentUser.email || 'Usuario').replace(/\s*\(.*?\)/g, '').trim();
+              const initials = cleanDisplayName.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'U';
+              const userCompanyObj = PARTICIPATING_COMPANIES.find(c => c.id === currentUser.companyId);
+              const companyLabel = userCompanyObj?.name || 'Grupo Prosur';
+              const roleLabel = currentUser.role === 'admin' ? 'Administrador' : currentUser.role === 'guest' ? 'Invitado' : 'Participante';
+              return (
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => { setProfileMsg(null); setShowProfile(true); }}
+                  className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-gray-50/80 hover:bg-gray-100 border border-gray-200/80 transition-colors cursor-pointer text-left"
+                  title="Abrir Mi Perfil y Seguridad"
+                >
+                  {userAvatar ? (
+                    <img src={userAvatar} alt={cleanDisplayName} className="w-8 h-8 rounded-full object-cover border border-gray-200 shrink-0" />
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-red-50 border border-red-200 text-[#CC2027] text-xs font-bold flex items-center justify-center shrink-0">
+                      {initials}
+                    </div>
+                  )}
+                  <div className="hidden sm:block leading-tight">
+                    <div className="text-xs font-bold text-gray-900 max-w-[160px] truncate">
+                      {cleanDisplayName}
+                    </div>
+                    <div className="text-[11px] font-medium text-gray-500 max-w-[180px] truncate">
+                      {companyLabel} · {roleLabel}
+                    </div>
                   </div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
-                    {currentUser.role === 'admin' ? 'Administrador' : currentUser.role === 'guest' ? 'Invitado' : 'Participante'}
-                  </div>
-                </div>
+                </button>
                 {currentUser.role === 'admin' ? (
-                  <span
-                    className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider"
-                    title="Los administradores siempre usan verificación en dos pasos"
+                  <button
+                    type="button"
+                    onClick={() => { setProfileMsg(null); setShowProfile(true); }}
+                    className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100/80 text-emerald-700 border border-emerald-200 text-[11px] font-semibold transition-colors cursor-pointer"
+                    title="Obligatorio para administradores en cada inicio de sesión"
                   >
                     <ShieldCheck className="w-3.5 h-3.5" />
                     2FA Activo
-                  </span>
+                  </button>
                 ) : (
                   <button
                     type="button"
@@ -2671,10 +2801,10 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                     role="switch"
                     aria-checked={!!currentUser.twoFactorEnabled}
                     title={currentUser.twoFactorEnabled ? 'Verificación en dos pasos activa. Clic para desactivar' : 'Activar verificación en dos pasos por correo'}
-                    className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-50 ${
+                    className={`inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
                       currentUser.twoFactorEnabled
                         ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                        : 'bg-gray-50 text-gray-500 border-gray-200 hover:text-gray-800'
+                        : 'bg-gray-50 text-gray-600 border-gray-200 hover:text-gray-900'
                     }`}
                   >
                     <ShieldCheck className="w-3.5 h-3.5" />
@@ -2686,17 +2816,176 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                 )}
                 <button 
                   onClick={handleLogout}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-[#CC2027] border border-red-200 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-50 hover:bg-red-100 text-[#CC2027] border border-red-200 text-xs font-semibold transition-colors cursor-pointer"
                   title="Cerrar sesión"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Salir</span>
                 </button>
               </div>
-            ) : null}
+              );
+            })() : null}
           </div>
         </div>
       </header>
+
+      {/* Modal Mi Perfil y Seguridad (Foto + Empresa + 2FA) */}
+      {currentUser && showProfile && (() => {
+        const cleanDisplayName = (currentUser.name || currentUser.email || 'Usuario').replace(/\s*\(.*?\)/g, '').trim();
+        const initials = cleanDisplayName.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'U';
+        const userCompanyObj = PARTICIPATING_COMPANIES.find(c => c.id === currentUser.companyId);
+        const companyLabel = userCompanyObj?.name || 'Grupo Prosur';
+        const roleLabel = currentUser.role === 'admin' ? 'Administrador' : currentUser.role === 'guest' ? 'Invitado' : 'Participante';
+        const hasAuthToken = typeof window !== 'undefined' && !!localStorage.getItem(AUTH_TOKEN_KEY);
+
+        return (
+          <div className="fixed inset-0 z-[70] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setShowProfile(false)}>
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-2xl max-w-md w-full overflow-hidden" onClick={(e) => e.stopPropagation()}>
+              <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 tracking-tight">Mi Perfil y Seguridad</h3>
+                  <p className="text-xs text-gray-500">Personaliza tu foto y gestiona la verificación en dos pasos.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowProfile(false)}
+                  className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-6 space-y-5">
+                {/* Foto de perfil + datos */}
+                <div className="flex items-center gap-4">
+                  <div className="relative shrink-0">
+                    {userAvatar ? (
+                      <img src={userAvatar} alt={cleanDisplayName} className="w-16 h-16 rounded-2xl object-cover border border-gray-200 shadow-xs" />
+                    ) : (
+                      <div className="w-16 h-16 rounded-2xl bg-red-50 border border-red-200 text-[#CC2027] text-lg font-bold flex items-center justify-center">
+                        {initials}
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-bold text-gray-900 truncate">{cleanDisplayName}</div>
+                    <div className="text-xs text-gray-500 truncate">{currentUser.email}</div>
+                    <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-gray-100 text-gray-700 text-[11px] font-semibold">
+                        <Building2 className="w-3 h-3 text-gray-500" />
+                        {companyLabel}
+                      </span>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-red-50 text-[#CC2027] text-[11px] font-semibold">
+                        {roleLabel}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Controles de Foto */}
+                <div className="flex items-center gap-2">
+                  <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 text-white text-xs font-semibold transition-colors cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{userAvatar ? 'Cambiar foto' : 'Subir foto'}</span>
+                    <input type="file" accept="image/*" onChange={handleAvatarFile} className="hidden" />
+                  </label>
+                  {userAvatar && (
+                    <button
+                      type="button"
+                      onClick={() => { persistAvatar(''); setProfileMsg({ type: 'success', text: 'Foto eliminada.' }); }}
+                      className="px-3 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      Quitar
+                    </button>
+                  )}
+                </div>
+
+                {/* Sección 2FA */}
+                <div className="p-4 rounded-xl bg-gray-50 border border-gray-200/80 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2.5">
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                        currentUser.role === 'admin' || currentUser.twoFactorEnabled
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-gray-200 text-gray-600'
+                      }`}>
+                        <ShieldCheck className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-gray-900">Verificación en Dos Pasos (2FA)</div>
+                        <p className="text-[11px] text-gray-500 mt-0.5 leading-relaxed">
+                          {currentUser.role === 'admin'
+                            ? 'Obligatorio para administradores en cada inicio de sesión.'
+                            : 'Solicita un código de 6 dígitos enviado a tu correo cada vez que inicies sesión.'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {currentUser.role === 'admin' ? (
+                      <span className="shrink-0 inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                        Activo
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleToggle2FA}
+                        disabled={twoFABusy}
+                        role="switch"
+                        aria-checked={!!currentUser.twoFactorEnabled}
+                        className={`shrink-0 relative w-11 h-6 rounded-full transition-colors cursor-pointer disabled:opacity-50 ${
+                          currentUser.twoFactorEnabled ? 'bg-emerald-500' : 'bg-gray-300'
+                        }`}
+                      >
+                        <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                          currentUser.twoFactorEnabled ? 'translate-x-5' : ''
+                        }`} />
+                      </button>
+                    )}
+                  </div>
+
+                  {currentUser.role !== 'admin' && !hasAuthToken && (
+                    <div className="pt-2 border-t border-gray-200/80 space-y-2">
+                      <label className="block text-[11px] font-semibold text-gray-700">
+                        Confirma tu contraseña una vez para activar tu sesión segura
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="password"
+                          value={profilePw}
+                          onChange={(e) => setProfilePw(e.target.value)}
+                          placeholder="Tu contraseña actual"
+                          className="flex-1 px-3 py-2 rounded-lg bg-white border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027]"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleToggle2FA}
+                          disabled={twoFABusy || !profilePw}
+                          className="px-3 py-2 rounded-lg bg-[#CC2027] hover:bg-[#b01b21] disabled:opacity-50 text-white text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          {twoFABusy ? 'Validando...' : 'Aplicar'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {profileMsg && (
+                  <div className={`p-3 rounded-xl border text-xs flex items-start gap-2 ${
+                    profileMsg.type === 'success'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : 'bg-red-50 border-red-200 text-red-800'
+                  }`}>
+                    {profileMsg.type === 'success'
+                      ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      : <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />}
+                    <span>{profileMsg.text}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Subheader Institucional / Cronograma Oficial Prosur (solo en acceso y participantes) */}
       {(!currentUser || currentUser.role === 'participant') && (
@@ -2756,14 +3045,13 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                   <div className="flex items-center justify-between mb-6">
                     <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-white/[0.07] border border-white/10 backdrop-blur-sm">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                      <span className="text-[10px] font-semibold tracking-wider uppercase text-gray-200">
-                        Edición Diciembre 2026
+                      <span className="text-[11px] font-medium text-gray-200">
+                        Acceso Seguro · Portal Oficial
                       </span>
                     </div>
-                    <Sparkles className="w-4 h-4 text-amber-300/80" />
                   </div>
 
-                  <h2 className="text-2xl sm:text-[28px] font-black tracking-tight leading-[1.15] mb-3 text-white">
+                  <h2 className="text-2xl sm:text-[26px] font-extrabold tracking-tight leading-[1.2] mb-3 text-white">
                     Portal de Proyectos{' '}
                     <span className="bg-gradient-to-r from-white via-red-100 to-red-300 bg-clip-text text-transparent">
                       Grupo Prosur
@@ -2907,7 +3195,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                       value={otpInput}
                       onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
                       placeholder="• • • • • •"
-                      className="w-full px-4 py-4 rounded-2xl bg-gray-50/80 focus:bg-white border border-gray-200 text-2xl font-mono font-bold tracking-[0.5em] text-center focus:outline-none focus:border-[#CC2027] focus:ring-4 focus:ring-[#CC2027]/10 transition-all"
+                      className="w-full px-4 py-4 rounded-2xl bg-gray-50/80 focus:bg-white border border-gray-200 text-2xl tabular-nums font-bold tracking-[0.45em] text-center focus:outline-none focus:border-[#CC2027] focus:ring-4 focus:ring-[#CC2027]/10 transition-all"
                     />
 
                     <button
@@ -3062,7 +3350,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                           value={recoverCodeInput}
                           onChange={(e) => setRecoverCodeInput(e.target.value)}
                           placeholder="482910"
-                          className="w-full px-4 py-3 rounded-xl bg-gray-50/80 focus:bg-white border border-gray-200 text-sm font-mono tracking-[0.35em] text-center focus:outline-none focus:border-[#CC2027] focus:ring-4 focus:ring-[#CC2027]/10 transition-all"
+                          className="w-full px-4 py-3 rounded-xl bg-gray-50/80 focus:bg-white border border-gray-200 text-sm tabular-nums font-semibold tracking-[0.3em] text-center focus:outline-none focus:border-[#CC2027] focus:ring-4 focus:ring-[#CC2027]/10 transition-all"
                         />
                       </div>
 

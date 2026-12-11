@@ -4,7 +4,6 @@ import {
   Medal,
   Play,
   ArrowLeft,
-  Sparkles,
   Award,
   Building2,
   Users,
@@ -12,9 +11,7 @@ import {
   ExternalLink,
   Video,
   Search,
-  Star,
   Film,
-  ArrowUpDown,
 } from 'lucide-react';
 
 interface PreviousEditionProps {
@@ -28,8 +25,6 @@ export interface PreviousProject {
   company: string;
   team: string;
   description: string;
-  score: number;
-  evals: number;
   videoUrl: string;
   summaryUrl?: string;
   youtubeId?: string;
@@ -47,8 +42,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'CaFi',
     team: 'La patrulla del chip perdido — Stephanie Hernández, Cesar Flores, Vicente Jimenez Najera',
     description: 'Control inteligente de activos fijos y flotilla mediante OCR, LLM y códigos QR.',
-    score: 94.33,
-    evals: 9,
     videoUrl: ytEmbed('43ggRqr3-E8'),
     summaryUrl: ytEmbed('ZifP67p7HG8'),
     youtubeId: '43ggRqr3-E8',
@@ -61,8 +54,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'Calzamoda',
     team: 'Procesos — Diego López Guzmán, Felipe de Jesús Paniagua Ruiz',
     description: 'Agente Groq automatizado por correo electrónico para planeación de compras y resurtido desde Microsip.',
-    score: 90.33,
-    evals: 9,
     videoUrl: ytEmbed('s-FgafasYXE'),
     summaryUrl: ytEmbed('F4qrZhC3sys'),
     youtubeId: 's-FgafasYXE',
@@ -75,8 +66,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'Grupo Chesa',
     team: 'NIRAM — Angel Marin Ruiz Ruiz',
     description: 'Bot desarrollado con Node.js y Playwright para el registro automático de notas de cargo en SIA.',
-    score: 92.38,
-    evals: 8,
     videoUrl: ytEmbed('CSSdwZooMAM'),
     summaryUrl: ytEmbed('Pz4jaGWAG6o'),
     youtubeId: 'CSSdwZooMAM',
@@ -90,8 +79,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'Grupo Chesa',
     team: 'Júpiter',
     description: 'Tablero operativo inteligente para centralización de procesos y reducción de carga administrativa.',
-    score: 94.25,
-    evals: 8,
     videoUrl: ytEmbed('JfBhb_h6hcM'),
     summaryUrl: ytEmbed('coxwEwiU0Yo'),
     youtubeId: 'JfBhb_h6hcM',
@@ -103,8 +90,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'Grupo Prosur',
     team: 'Papeles de trabajo',
     description: 'Automatización de cálculo y generación de papeles de trabajo contables para depreciaciones.',
-    score: 94.0,
-    evals: 7,
     videoUrl: ytEmbed('J4_WqkOaaOo'),
     summaryUrl: ytEmbed('0il_Me-vwKs'),
     youtubeId: 'J4_WqkOaaOo',
@@ -116,8 +101,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'Grupo Prosur',
     team: 'LexIA',
     description: 'Plataforma inteligente de consulta y gestión documental para accionistas de Grupo Prosur.',
-    score: 93.29,
-    evals: 7,
     videoUrl: ytEmbed('3j1GKpjSE6s'),
     summaryUrl: ytEmbed('6wo0zEBq5Zw'),
     youtubeId: '3j1GKpjSE6s',
@@ -129,8 +112,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'Chesa',
     team: 'Chesa',
     description: 'Solución de inteligencia artificial orientada a flujos corporativos internos.',
-    score: 93.11,
-    evals: 9,
     videoUrl: ytEmbed('ahggxjgnOVA'),
     summaryUrl: ytEmbed('SXCqMQE3zNI'),
     youtubeId: 'ahggxjgnOVA',
@@ -142,8 +123,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: '5 Pinos',
     team: 'Erick Samuel García Jiménez',
     description: 'Sistema de análisis de alta precisión para optimización operativa.',
-    score: 92.88,
-    evals: 8,
     videoUrl: ytEmbed('1PtGFbPuQ5s'),
     summaryUrl: ytEmbed('JlolLCboC4g'),
     youtubeId: '1PtGFbPuQ5s',
@@ -155,8 +134,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'CaFi',
     team: 'La santa conciliación',
     description: 'Automatización de conciliaciones financieras para movimientos de tarjetas corporativas.',
-    score: 92.0,
-    evals: 9,
     videoUrl: ytEmbed('bZ4hOODJ00Q'),
     summaryUrl: ytEmbed('mfCOQsl_ZHs'),
     youtubeId: 'bZ4hOODJ00Q',
@@ -168,8 +145,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'Grupo Chesa',
     team: 'Los chicos que lloran',
     description: 'Seguimiento automatizado con IA para recuperación de ofertas comerciales en agencia Nissan.',
-    score: 91.89,
-    evals: 9,
     videoUrl: ytEmbed('Z9WVd8a6YTQ'),
     summaryUrl: ytEmbed('1AYZi2cxJrY'),
     youtubeId: 'Z9WVd8a6YTQ',
@@ -181,8 +156,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'Grupo Chesa',
     team: 'VacaIA',
     description: 'Dashboard inteligente para control, planeación y análisis de vacaciones del personal.',
-    score: 91.71,
-    evals: 7,
     videoUrl: ytEmbed('L1q11IJ25oA'),
     summaryUrl: ytEmbed('6HGRHmUdokM'),
     youtubeId: 'L1q11IJ25oA',
@@ -194,8 +167,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'Recursos Humanos',
     team: 'Recursos Humanos',
     description: 'Asistente de IA aplicado a procesos de gestión de talento y capital humano.',
-    score: 91.71,
-    evals: 7,
     videoUrl: ytEmbed('FCYQ4ORBjQk'),
     summaryUrl: ytEmbed('6y9jokKt4S8'),
     youtubeId: 'FCYQ4ORBjQk',
@@ -207,8 +178,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'Grupo Chesa',
     team: 'Talento y Desempeño con IA',
     description: 'Evaluación y seguimiento de talento y desempeño apoyado por inteligencia artificial.',
-    score: 91.43,
-    evals: 7,
     videoUrl: ytEmbed('p4NQcM1yWRU'),
     summaryUrl: ytEmbed('4zmhcT8JJw4'),
     youtubeId: 'p4NQcM1yWRU',
@@ -220,8 +189,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'CaFi',
     team: 'TU GUARDIAN CAFI',
     description: 'Solución inteligente de monitoreo y respaldo operativo para procesos CAFI.',
-    score: 91.12,
-    evals: 8,
     videoUrl: ytEmbed('tR-KtK6_40s'),
     summaryUrl: ytEmbed('ZAX1q5fWLvo'),
     youtubeId: 'tR-KtK6_40s',
@@ -233,8 +200,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'Grupo Chesa',
     team: 'Los chicos que lloran',
     description: 'Base de conocimiento conversacional para consulta inmediata de políticas y manuales internos.',
-    score: 91.0,
-    evals: 8,
     videoUrl: ytEmbed('3udV-e5hU94'),
     summaryUrl: ytEmbed('e6f6F7kNwEE'),
     youtubeId: '3udV-e5hU94',
@@ -246,8 +211,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'Chesa',
     team: 'Chesa',
     description: 'Plataforma de ideación y estructuración operativa asistida por IA.',
-    score: 90.88,
-    evals: 8,
     videoUrl: ytEmbed('Zz-FKUEESL8'),
     summaryUrl: ytEmbed('bSMUmtWtKb8'),
     youtubeId: 'Zz-FKUEESL8',
@@ -259,8 +222,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'Chesa',
     team: 'Arquitectos de Ideas',
     description: 'Control y gestión automatizada de cuentas bancarias y movimientos financieros.',
-    score: 90.71,
-    evals: 7,
     videoUrl: ytEmbed('_c9nx5nzCkc'),
     summaryUrl: ytEmbed('zDDHIIaJUY0'),
     youtubeId: '_c9nx5nzCkc',
@@ -272,8 +233,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'Grupo Chesa',
     team: 'TalentIA 360',
     description: 'Gestión integral 360° de talento humano con análisis inteligente.',
-    score: 90.67,
-    evals: 9,
     videoUrl: ytEmbed('IwvkjIr7nSE'),
     summaryUrl: ytEmbed('qBIPXYZ8308'),
     youtubeId: 'IwvkjIr7nSE',
@@ -285,8 +244,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'CaFi',
     team: 'Enlace inteligente',
     description: 'Puente inteligente para integración, transformación y análisis de datos entre sistemas.',
-    score: 90.22,
-    evals: 9,
     videoUrl: ytEmbed('V04eRtJKWvU'),
     summaryUrl: ytEmbed('4YG04zErrbA'),
     youtubeId: 'V04eRtJKWvU',
@@ -298,8 +255,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'Grupo Chesa',
     team: 'Smart Norm',
     description: 'Seguimiento automatizado y verificación de cumplimiento normativo STPS.',
-    score: 90.11,
-    evals: 9,
     videoUrl: ytEmbed('4nCtjSVXW14'),
     summaryUrl: ytEmbed('F-r1Ry3tg9E'),
     youtubeId: '4nCtjSVXW14',
@@ -311,8 +266,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'CaFi',
     team: 'El oráculo corporativo',
     description: 'Asistente conversacional corporativo entrenado sobre procesos y conocimiento interno.',
-    score: 89.78,
-    evals: 9,
     videoUrl: ytEmbed('bbBjV9FITZo'),
     summaryUrl: ytEmbed('9KjIPOSKYTg'),
     youtubeId: 'bbBjV9FITZo',
@@ -324,8 +277,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'Otra',
     team: 'El Var del sándwich',
     description: 'Herramienta inteligente para gestión y control operativo.',
-    score: 89.78,
-    evals: 9,
     videoUrl: ytEmbed('ITFHpjE16d4'),
     summaryUrl: ytEmbed('1MMGgZSNGzU'),
     youtubeId: 'ITFHpjE16d4',
@@ -337,8 +288,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'CaFi',
     team: 'El Señor de los arrendamientos',
     description: 'Plataforma especializada en análisis y aplicación inteligente de Normas de Información Financiera.',
-    score: 89.67,
-    evals: 9,
     videoUrl: ytEmbed('c9H_4gcNm6c'),
     summaryUrl: ytEmbed('Unf3dPdGiSY'),
     youtubeId: 'c9H_4gcNm6c',
@@ -350,8 +299,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'CaFi',
     team: 'G&A',
     description: 'Analítica contable avanzada y automatización de reportes financieros.',
-    score: 89.56,
-    evals: 9,
     videoUrl: 'https://drive.google.com/file/d/1x0Gar_Jpi-gyWwPNn-5g2W2IOcBSEFT5/preview',
     summaryUrl: ytEmbed('r5I_xBakif0'),
     summaryYoutubeId: 'r5I_xBakif0',
@@ -362,8 +309,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'CaFi',
     team: 'Reclutapower',
     description: 'Sistema inteligente para atracción, filtrado y evaluación de talento en CAFI.',
-    score: 89.25,
-    evals: 8,
     videoUrl: ytEmbed('QYpogO1_b8w'),
     summaryUrl: ytEmbed('mrJ9e5706JE'),
     youtubeId: 'QYpogO1_b8w',
@@ -375,8 +320,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'CaFi',
     team: 'La cazatraspasos',
     description: 'Detección automatizada y control de traspasos operativos.',
-    score: 88.88,
-    evals: 8,
     videoUrl: ytEmbed('Zl9sDvBGnZ4'),
     summaryUrl: ytEmbed('v2J6Yi7KIL4'),
     youtubeId: 'Zl9sDvBGnZ4',
@@ -388,8 +331,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'CaFi',
     team: 'TEAM AMOS',
     description: 'Flujo automatizado con IA para cotización y adquisición de pólizas de seguros.',
-    score: 88.88,
-    evals: 8,
     videoUrl: ytEmbed('a7vSo6aBeZ8'),
     summaryUrl: ytEmbed('HmdSxvPIUj8'),
     youtubeId: 'a7vSo6aBeZ8',
@@ -401,8 +342,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'CaFi',
     team: 'T-800',
     description: 'Captura automática, asignación inteligente de leads y atención inmediata a prospectos.',
-    score: 88.78,
-    evals: 9,
     videoUrl: ytEmbed('3eUGEq_6xRY'),
     summaryUrl: ytEmbed('_2SMNuvBx2A'),
     youtubeId: '3eUGEq_6xRY',
@@ -414,8 +353,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'Grupo Chesa',
     team: 'Apex GP',
     description: 'Asistente operativo y analítico para procesos comerciales en Nissan.',
-    score: 87.33,
-    evals: 9,
     videoUrl: ytEmbed('QZa45TAh8Vs'),
     summaryUrl: ytEmbed('zfJp2E7slOo'),
     youtubeId: 'QZa45TAh8Vs',
@@ -427,8 +364,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'Grupo Chesa',
     team: 'Talento Humano',
     description: 'Sistema de autogestión y reserva inteligente para salas de capacitación.',
-    score: 85.62,
-    evals: 8,
     videoUrl: ytEmbed('i0nIsqLe8YU'),
     summaryUrl: ytEmbed('6splmKgew4M'),
     youtubeId: 'i0nIsqLe8YU',
@@ -440,8 +375,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
     company: 'Grupo Chesa',
     team: 'TORQUE LEAD IA',
     description: 'Centro inteligente de gestión y seguimiento comercial con IA.',
-    score: 84.56,
-    evals: 9,
     videoUrl: ytEmbed('d4OfyethdXI'),
     summaryUrl: ytEmbed('57P-OeObPcg'),
     youtubeId: 'd4OfyethdXI',
@@ -452,7 +385,6 @@ const PREVIOUS_PROJECTS: PreviousProject[] = [
 export default function PreviousEdition({ setView }: PreviousEditionProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCompany, setSelectedCompany] = useState<string>('Todas');
-  const [sortBy, setSortBy] = useState<'score' | 'id'>('score');
   const [modalProject, setModalProject] = useState<PreviousProject | null>(null);
   const [modalMode, setModalMode] = useState<'demo' | 'summary'>('demo');
 
@@ -477,11 +409,8 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
         p.company.toLowerCase().includes(q) ||
         p.description.toLowerCase().includes(q);
       return matchesCompany && matchesQuery;
-    }).sort((a, b) => {
-      if (sortBy === 'score') return b.score - a.score;
-      return Number(a.id) - Number(b.id);
     });
-  }, [searchQuery, selectedCompany, sortBy]);
+  }, [searchQuery, selectedCompany]);
 
   const openVideoModal = (project: PreviousProject, mode: 'demo' | 'summary' = 'demo') => {
     setModalProject(project);
@@ -497,56 +426,44 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
     return base;
   }, [modalProject, modalMode]);
 
-  const podiumOrder = [winners[1], winners[0], winners[2]].filter(Boolean); // 2do, 1ro, 3ro para efecto podio
+  const podiumOrder = [winners[1], winners[0], winners[2]].filter(Boolean); // 2do, 1ro, 3ro
 
   return (
     <div className="min-h-screen bg-[#f8f9fa] text-[#1a1a1a] font-sans antialiased">
       {/* Hero Banner Ejecutivo */}
       <section className="relative bg-[#111827] text-white overflow-hidden border-b border-gray-800">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(204,32,39,0.28),transparent_55%)]" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_bottom_left,rgba(245,158,11,0.12),transparent_50%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(204,32,39,0.24),transparent_55%)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_bottom_left,rgba(245,158,11,0.10),transparent_50%)]" />
 
-        <div className="relative max-w-[1600px] mx-auto px-4 sm:px-6 py-14 sm:py-20">
-          <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+        <div className="relative max-w-[1600px] mx-auto px-4 sm:px-6 py-12 sm:py-16">
+          <div className="mb-6">
             <button
               onClick={() => setView('landing')}
-              className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-gray-300 hover:text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 text-xs font-semibold text-gray-300 hover:text-white transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4 text-[#E30613]" />
               <span>Concurso 2026–2027</span>
             </button>
-
-            <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[11px] font-bold uppercase tracking-widest">
-              <Trophy className="w-3.5 h-3.5 text-amber-400" />
-              Archivo Histórico · Jurado y Demos
-            </span>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-end">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
             <div className="lg:col-span-8">
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight mb-5">
-                Edición Anterior:{' '}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-gray-200 to-amber-200">
-                  Ganadores y Demos
-                </span>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight leading-snug mb-4">
+                Edición Anterior: Ganadores y Demos
               </h1>
-              <p className="text-base sm:text-lg text-gray-300 max-w-2xl leading-relaxed font-light">
-                Revive las soluciones de Inteligencia Artificial que marcaron el estándar operativo en Grupo PROSUR. Explora el podio oficial y reproduce los {PREVIOUS_PROJECTS.length} videos de demostración evaluados por el jurado.
+              <p className="text-sm sm:text-base text-gray-300 max-w-2xl leading-relaxed">
+                Revive las soluciones de Inteligencia Artificial que marcaron el estándar operativo en Grupo PROSUR. Explora el podio oficial y reproduce los {PREVIOUS_PROJECTS.length} videos de demostración presentados por los equipos participantes.
               </p>
             </div>
 
-            <div className="lg:col-span-4 grid grid-cols-3 gap-3">
+            <div className="lg:col-span-4 grid grid-cols-2 gap-3">
               <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-4 text-center">
-                <div className="text-2xl sm:text-3xl font-black text-white">{PREVIOUS_PROJECTS.length}</div>
-                <div className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mt-1">Demos en Video</div>
+                <div className="text-2xl font-bold text-white">{PREVIOUS_PROJECTS.length}</div>
+                <div className="text-xs font-medium text-gray-400 mt-1">Demos en video</div>
               </div>
               <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-4 text-center">
-                <div className="text-2xl sm:text-3xl font-black text-amber-400">3</div>
-                <div className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mt-1">Ganadores</div>
-              </div>
-              <div className="bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl p-4 text-center">
-                <div className="text-2xl sm:text-3xl font-black text-[#ff4d55]">94.33</div>
-                <div className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mt-1">Puntaje Top</div>
+                <div className="text-2xl font-bold text-amber-400">3</div>
+                <div className="text-xs font-medium text-gray-400 mt-1">Ganadores del podio</div>
               </div>
             </div>
           </div>
@@ -554,20 +471,20 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
       </section>
 
       {/* Podio Oficial */}
-      <section className="max-w-[1600px] mx-auto px-4 sm:px-6 -mt-8 relative z-10 mb-16">
-        <div className="bg-white rounded-3xl border border-gray-200/90 shadow-xl p-6 sm:p-10">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-10 pb-6 border-b border-gray-100">
+      <section className="max-w-[1600px] mx-auto px-4 sm:px-6 -mt-6 relative z-10 mb-14">
+        <div className="bg-white rounded-3xl border border-gray-200/90 shadow-lg p-6 sm:p-10">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 pb-5 border-b border-gray-100">
             <div>
-              <span className="text-[#CC2027] text-[11px] font-black tracking-[0.18em] uppercase block mb-1.5">
+              <span className="text-[#CC2027] text-xs font-bold tracking-wide block mb-1">
                 Cuadro de Honor
               </span>
-              <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-gray-900">
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">
                 Podio Oficial de Ganadores
               </h2>
             </div>
             <div className="flex items-center gap-2 text-xs text-gray-500 font-medium">
               <Award className="w-4 h-4 text-amber-500" />
-              <span>Haz clic en cualquier ganador para reproducir su demo o resumen</span>
+              <span>Selecciona un ganador para reproducir su demo o resumen</span>
             </div>
           </div>
 
@@ -578,7 +495,7 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
               const medalColor = isFirst
                 ? 'from-amber-400 via-yellow-500 to-amber-600 text-amber-950'
                 : isSecond
-                ? 'from-slate-300 via-gray-300 to-slate-400 text-slate-900'
+                ? 'from-slate-200 via-gray-300 to-slate-400 text-slate-900'
                 : 'from-amber-600 via-orange-600 to-amber-700 text-white';
               const cardBorder = isFirst
                 ? 'border-amber-300 ring-2 ring-amber-400/30 bg-gradient-to-b from-amber-50/50 to-white lg:-translate-y-4'
@@ -588,31 +505,25 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
               return (
                 <div
                   key={winner.id}
-                  className={`rounded-2xl border p-6 sm:p-7 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between ${cardBorder} ${
+                  className={`rounded-2xl border p-6 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between ${cardBorder} ${
                     isFirst ? 'order-first lg:order-none' : ''
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-3 mb-5">
                       <span
-                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-black uppercase tracking-wider bg-gradient-to-r shadow-xs ${medalColor}`}
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold bg-gradient-to-r shadow-xs ${medalColor}`}
                       >
                         {isFirst ? <Trophy className="w-3.5 h-3.5" /> : <Medal className="w-3.5 h-3.5" />}
                         {placeLabel}
                       </span>
 
-                      <div className="text-right">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
-                          Promedio Jurado
-                        </span>
-                        <span className="text-xl font-black text-gray-900">
-                          {winner.score.toFixed(2)}
-                        </span>
-                        <span className="text-[11px] text-gray-400 font-medium"> ({winner.evals} evals)</span>
+                      <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#CC2027]">
+                        <Building2 className="w-3.5 h-3.5" />
+                        <span>{winner.company}</span>
                       </div>
                     </div>
 
-                    {/* Thumbnail clickable */}
                     {winner.youtubeId && (
                       <button
                         onClick={() => openVideoModal(winner, 'demo')}
@@ -631,16 +542,11 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
                       </button>
                     )}
 
-                    <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#CC2027] mb-2">
-                      <Building2 className="w-3.5 h-3.5" />
-                      <span>{winner.company}</span>
-                    </div>
-
-                    <h3 className="text-xl font-black text-gray-900 mb-2 leading-snug">
+                    <h3 className="text-lg font-bold text-gray-900 mb-2 leading-snug">
                       {winner.title}
                     </h3>
 
-                    <p className="text-xs font-semibold text-gray-500 mb-3 flex items-start gap-1.5">
+                    <p className="text-xs font-medium text-gray-500 mb-3 flex items-start gap-1.5">
                       <Users className="w-3.5 h-3.5 text-gray-400 shrink-0 mt-0.5" />
                       <span>{winner.team}</span>
                     </p>
@@ -653,7 +559,7 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
                   <div className="flex flex-wrap gap-2 pt-4 border-t border-gray-100">
                     <button
                       onClick={() => openVideoModal(winner, 'demo')}
-                      className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#111827] hover:bg-[#CC2027] text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+                      className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#111827] hover:bg-[#CC2027] text-white text-xs font-semibold transition-colors cursor-pointer"
                     >
                       <Play className="w-3.5 h-3.5 fill-current" />
                       Ver Demo
@@ -661,7 +567,7 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
                     {winner.summaryUrl && (
                       <button
                         onClick={() => openVideoModal(winner, 'summary')}
-                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-semibold transition-colors cursor-pointer"
                       >
                         <Film className="w-3.5 h-3.5" />
                         Resumen
@@ -679,34 +585,23 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
       <section className="max-w-[1600px] mx-auto px-4 sm:px-6 pb-24">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8">
           <div>
-            <span className="text-[#CC2027] text-[11px] font-black tracking-[0.18em] uppercase block mb-2">
+            <span className="text-[#CC2027] text-xs font-bold tracking-wide block mb-1.5">
               Videoteca Completa
             </span>
-            <h2 className="text-3xl font-black tracking-tight text-gray-900">
+            <h2 className="text-2xl font-bold tracking-tight text-gray-900">
               Todos los Proyectos Participantes ({filteredProjects.length})
             </h2>
           </div>
 
-          {/* Buscador y Orden */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            <div className="relative">
-              <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar proyecto, equipo o empresa..."
-                className="w-full sm:w-72 pl-10 pr-4 py-2.5 rounded-xl bg-white border border-gray-200 text-sm focus:border-[#CC2027] outline-none transition-colors shadow-xs"
-              />
-            </div>
-
-            <button
-              onClick={() => setSortBy((prev) => (prev === 'score' ? 'id' : 'score'))}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-gray-200 hover:border-gray-300 text-xs font-bold uppercase tracking-wider text-gray-700 cursor-pointer shadow-xs"
-            >
-              <ArrowUpDown className="w-3.5 h-3.5 text-[#CC2027]" />
-              <span>{sortBy === 'score' ? 'Orden: Mayor Puntaje' : 'Orden: ID Original'}</span>
-            </button>
+          <div className="relative">
+            <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar proyecto, equipo o empresa..."
+              className="w-full sm:w-80 pl-10 pr-4 py-2.5 rounded-xl bg-white border border-gray-200 text-sm focus:border-[#CC2027] outline-none transition-colors shadow-xs"
+            />
           </div>
         </div>
 
@@ -718,7 +613,7 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
               <button
                 key={comp}
                 onClick={() => setSelectedCompany(comp)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                   active
                     ? 'bg-[#CC2027] text-white shadow-xs'
                     : 'bg-white text-gray-600 border border-gray-200 hover:border-gray-300 hover:text-gray-900'
@@ -744,7 +639,6 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
                 className="group bg-white rounded-2xl border border-gray-200/90 overflow-hidden shadow-xs hover:shadow-lg hover:border-gray-300 transition-all duration-300 flex flex-col justify-between"
               >
                 <div>
-                  {/* Video Thumbnail */}
                   <button
                     onClick={() => openVideoModal(project, 'demo')}
                     className="relative w-full aspect-video bg-gray-900 overflow-hidden block cursor-pointer"
@@ -759,7 +653,7 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
                     ) : (
                       <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-gray-800 to-gray-950 text-gray-300 p-4">
                         <Video className="w-10 h-10 text-[#CC2027] mb-2" />
-                        <span className="text-xs font-bold uppercase tracking-widest">Video en Google Drive</span>
+                        <span className="text-xs font-semibold">Video en Google Drive</span>
                       </div>
                     )}
 
@@ -769,31 +663,24 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
                       </div>
                     </div>
 
-                    {/* Score & Rank Badges */}
                     <div className="absolute top-3 left-3 flex items-center gap-1.5">
                       {project.rank && (
-                        <span className="px-2.5 py-1 rounded-full bg-amber-400 text-amber-950 text-[10px] font-black uppercase tracking-wider shadow-sm flex items-center gap-1">
+                        <span className="px-2.5 py-1 rounded-full bg-amber-400 text-amber-950 text-[11px] font-bold shadow-sm flex items-center gap-1">
                           <Trophy className="w-3 h-3" />
-                          #{project.rank}
+                          {project.rank === 1 ? '1er Lugar' : project.rank === 2 ? '2do Lugar' : '3er Lugar'}
                         </span>
                       )}
-                      <span className="px-2.5 py-1 rounded-full bg-black/75 backdrop-blur-xs text-white text-[10px] font-bold uppercase tracking-wider">
+                      <span className="px-2.5 py-1 rounded-full bg-black/75 backdrop-blur-xs text-white text-[11px] font-semibold">
                         {project.company}
                       </span>
                     </div>
-
-                    <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/75 backdrop-blur-xs text-white text-xs font-black flex items-center gap-1">
-                      <Star className="w-3 h-3 text-amber-400 fill-current" />
-                      {project.score.toFixed(2)}
-                    </div>
                   </button>
 
-                  {/* Body */}
                   <div className="p-5">
-                    <h3 className="text-lg font-bold text-gray-900 mb-1.5 leading-snug group-hover:text-[#CC2027] transition-colors">
+                    <h3 className="text-base font-bold text-gray-900 mb-1.5 leading-snug group-hover:text-[#CC2027] transition-colors">
                       {project.title}
                     </h3>
-                    <p className="text-xs font-semibold text-gray-500 mb-3 flex items-start gap-1.5">
+                    <p className="text-xs font-medium text-gray-500 mb-3 flex items-start gap-1.5">
                       <Users className="w-3.5 h-3.5 text-gray-400 shrink-0 mt-0.5" />
                       <span className="line-clamp-2">{project.team}</span>
                     </p>
@@ -803,11 +690,10 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
                   </div>
                 </div>
 
-                {/* Actions */}
                 <div className="px-5 pb-5 pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
                   <button
                     onClick={() => openVideoModal(project, 'demo')}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-gray-900 hover:bg-[#CC2027] text-white text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-gray-900 hover:bg-[#CC2027] text-white text-xs font-semibold transition-colors cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
                     Ver Demo
@@ -816,7 +702,7 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
                   {project.summaryUrl && (
                     <button
                       onClick={() => openVideoModal(project, 'summary')}
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold transition-colors cursor-pointer"
                       title="Ver Resumen Ejecutivo"
                     >
                       <Film className="w-3.5 h-3.5" />
@@ -840,15 +726,18 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
             className="bg-[#111827] text-white w-full max-w-5xl rounded-2xl overflow-hidden shadow-2xl border border-gray-800 animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Modal Header */}
             <div className="px-5 sm:px-6 py-4 border-b border-gray-800 flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-amber-400 mb-0.5">
+                <div className="flex items-center gap-2 text-xs font-semibold text-amber-400 mb-0.5">
                   <span>{modalProject.company}</span>
-                  <span className="text-gray-600">•</span>
-                  <span>Promedio: {modalProject.score.toFixed(2)} ({modalProject.evals} evals)</span>
+                  {modalProject.rank && (
+                    <>
+                      <span className="text-gray-600">•</span>
+                      <span>{modalProject.rank === 1 ? '1er Lugar' : modalProject.rank === 2 ? '2do Lugar' : '3er Lugar'}</span>
+                    </>
+                  )}
                 </div>
-                <h3 className="text-base sm:text-lg font-black text-white truncate">
+                <h3 className="text-base sm:text-lg font-bold text-white truncate">
                   {modalProject.title}
                 </h3>
               </div>
@@ -858,7 +747,7 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
                   <div className="hidden sm:flex bg-gray-800 p-1 rounded-xl">
                     <button
                       onClick={() => setModalMode('demo')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                         modalMode === 'demo' ? 'bg-[#CC2027] text-white' : 'text-gray-400 hover:text-white'
                       }`}
                     >
@@ -866,7 +755,7 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
                     </button>
                     <button
                       onClick={() => setModalMode('summary')}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                         modalMode === 'summary' ? 'bg-[#CC2027] text-white' : 'text-gray-400 hover:text-white'
                       }`}
                     >
@@ -885,7 +774,6 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
               </div>
             </div>
 
-            {/* Iframe */}
             <div className="relative w-full aspect-video bg-black">
               <iframe
                 key={activeIframeUrl}
@@ -897,7 +785,6 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
               />
             </div>
 
-            {/* Modal Footer */}
             <div className="px-5 sm:px-6 py-4 bg-gray-900/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-gray-400">
               <div>
                 <p className="text-gray-200 font-semibold">{modalProject.team}</p>
@@ -907,7 +794,7 @@ export default function PreviousEdition({ setView }: PreviousEditionProps) {
                 href={modalMode === 'summary' && modalProject.summaryUrl ? modalProject.summaryUrl : modalProject.videoUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-amber-400 hover:text-amber-300 font-bold uppercase tracking-wider shrink-0"
+                className="inline-flex items-center gap-1.5 text-amber-400 hover:text-amber-300 font-semibold shrink-0"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
                 Abrir en ventana nueva
