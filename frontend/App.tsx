@@ -1097,7 +1097,7 @@ function TopNavBar({
                     <Layout className="w-4 h-4 text-gray-400" /> Ir a Mi Portal
                   </button>
                   <button role="menuitem" onClick={handleOpenProfile} className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 flex items-center gap-2.5 cursor-pointer">
-                    <ShieldCheck className="w-4 h-4 text-gray-400" /> Configurar Perfil y 2FA
+                    <ShieldCheck className="w-4 h-4 text-gray-400" /> Mi Perfil y Foto
                   </button>
                   <button role="menuitem" onClick={handleLogout} className="w-full text-left px-4 py-2.5 text-sm text-[#CC2027] hover:bg-red-50 flex items-center gap-2.5 border-t border-gray-100 cursor-pointer">
                     <LogIn className="w-4 h-4 rotate-180" /> Cerrar Sesión
@@ -1191,7 +1191,7 @@ function TopNavBar({
                   className="w-full py-2.5 px-4 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <ShieldCheck className="w-4 h-4 text-gray-600" />
-                  <span>Configurar Perfil y 2FA</span>
+                  <span>Mi Perfil y Foto</span>
                 </button>
                 <button
                   onClick={handleLogout}
