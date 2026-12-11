@@ -373,6 +373,7 @@ const authApi = async (path: string, body: any) => {
 };
 
 export default function ProjectPortal({ onBack, initialCategory }: ProjectPortalProps) {
+  const [adminViewingProject, setAdminViewingProject] = useState(false);
   const [currentUser, setCurrentUser] = useState<{ email: string; name: string; role: 'participant' | 'admin' | 'guest'; companyId: string; twoFactorEnabled?: boolean; avatar?: string } | null>(() => {
     const saved = localStorage.getItem('prosur_portal_user');
     if (saved) {
@@ -952,7 +953,9 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
   const handleSaveProject = async () => {
     const projectToSave = sanitizeProject({
       ...project,
-      userId: currentUser?.email || project.userId || 'usuario-local',
+      userId: currentUser?.role === 'admin'
+        ? (project.userId || currentUser?.email || 'usuario-local')
+        : (currentUser?.email || project.userId || 'usuario-local'),
       updatedAt: new Date().toISOString()
     });
 
@@ -2241,6 +2244,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
   };
 
   const handleLogout = () => {
+    setAdminViewingProject(false);
     setCurrentUser(null);
     localStorage.removeItem('prosur_portal_user');
     localStorage.removeItem(AUTH_TOKEN_KEY);
@@ -2669,6 +2673,11 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
   const openProjectSheet = (targetProj: ProjectData) => {
     const safeP = sanitizeProject(targetProj);
     setProject(safeP);
+    if (currentUser?.role === 'admin') {
+      // El administrador conserva su propia sesión al abrir una ficha
+      setAdminViewingProject(true);
+      return;
+    }
     const projectOwner = (allUsers || []).find(
       u => u && u.email && safeP.userId && u.email.toLowerCase().trim() === safeP.userId.toLowerCase().trim()
     );
@@ -3419,7 +3428,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
             <span>Portal Seguro · Grupo Prosur &amp; Filiales</span>
           </div>
         </div>
-      ) : currentUser.role === 'admin' ? (
+      ) : currentUser.role === 'admin' && !adminViewingProject ? (
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-5 space-y-4">
           
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-gray-200">
@@ -4608,12 +4617,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                                       key={p.id || pIdx}
                                       onClick={() => {
                                         setProject(sanitizeProject(p));
-                                        setCurrentUser({
-                                          email: u.email,
-                                          name: u.name || u.email.split('@')[0],
-                                          role: 'participant',
-                                          companyId: u.companyId || p.companyId || 'prosur'
-                                        });
+                                        setAdminViewingProject(true);
                                         localStorage.setItem('prosur_current_project', JSON.stringify(sanitizeProject(p)));
                                       }}
                                       className="px-2 py-1.5 rounded-lg bg-gray-900 hover:bg-black text-white text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer"
@@ -4796,6 +4800,21 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
         );
       })() : (
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-10 space-y-8">
+
+          {currentUser.role === 'admin' && (
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-gray-900 text-white">
+              <div className="text-xs font-medium">
+                Estás revisando una ficha como <strong>Administrador</strong> ({currentUser.name}).
+              </div>
+              <button
+                type="button"
+                onClick={() => setAdminViewingProject(false)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-gray-900 text-xs font-bold hover:bg-gray-100 transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" /> Volver al panel
+              </button>
+            </div>
+          )}
           
           {/* Alerta 1 Hora Antes para el Participante */}
           {project.demoStatus === 'scheduled' && (() => {

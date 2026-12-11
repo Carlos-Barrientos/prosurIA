@@ -1013,7 +1013,7 @@ function TopNavBar({
     { id: 'landing', label: 'Concurso 2026–2027' },
     { id: 'futuro-mundial', label: 'Innovaciones IA 2026' },
     { id: 'course', label: 'Academia Prosur' },
-    { id: 'previous-edition', label: 'Edición Anterior' },
+    ...(authUser ? [] : [{ id: 'previous-edition', label: 'Edición Anterior' }]),
   ];
 
   return (
@@ -1256,7 +1256,7 @@ export default function App() {
     );
   }
 
-  if (currentView === 'previous-edition') {
+  if (currentView === 'previous-edition' && !readPortalUser()) {
     return (
       <div className="min-h-screen bg-[#f9fafb] text-[#1a1a1a] font-sans antialiased selection:bg-red-600 selection:text-white">
         <ChristmasSnow />
@@ -1750,7 +1750,7 @@ export default function App() {
               <li><a href="#" className="text-sm text-gray-400 hover:text-white transition-colors">Inscripciones</a></li>
               <li><button onClick={() => handleSetView('course')} className="text-sm text-gray-400 hover:text-white transition-colors cursor-pointer">Academia Prosur</button></li>
               <li><button onClick={() => handleSetView('futuro-mundial')} className="text-sm text-teal-400 hover:text-teal-300 font-semibold transition-colors cursor-pointer">Innovaciones IA 2026 (WEF)</button></li>
-              <li><button onClick={() => handleSetView('previous-edition')} className="text-sm text-amber-400 hover:text-amber-300 font-semibold transition-colors cursor-pointer">Edición Anterior (Ganadores)</button></li>
+              {!readPortalUser() && <li><button onClick={() => handleSetView('previous-edition')} className="text-sm text-amber-400 hover:text-amber-300 font-semibold transition-colors cursor-pointer">Edición Anterior (Ganadores)</button></li>}
             </ul>
           </div>
           
