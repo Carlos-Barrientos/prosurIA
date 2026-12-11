@@ -3024,154 +3024,105 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
       )}
 
       {!currentUser ? (
-        <div className="max-w-5xl mx-auto px-4 py-8 sm:py-12">
-          <div className="bg-white rounded-[28px] border border-gray-200/80 shadow-[0_24px_70px_-15px_rgba(15,23,42,0.14)] overflow-hidden">
+        <div className="relative w-full min-h-[calc(100vh-140px)] flex items-center justify-center px-4 py-12 sm:py-16 overflow-hidden bg-gradient-to-b from-[#F8FAFC] via-[#F9FAFB] to-[#F1F5F9]">
+          <style>{`
+            @keyframes prosurFloat {
+              0%, 100% { transform: translateY(0px); }
+              50% { transform: translateY(-8px); }
+            }
+          `}</style>
+
+          {/* Empresas flotantes alrededor de la tarjeta central (visible en pantallas amplias) */}
+          {(() => {
+            const coreCompanies = PARTICIPATING_COMPANIES.filter(c => !['otros', 'multiempresa'].includes(c.id));
+            const floatPositions = [
+              'top-[7%] left-[2%] -rotate-3',
+              'top-[26%] left-[5.5%] rotate-2',
+              'top-[47%] left-[1.5%] -rotate-2',
+              'top-[67%] left-[5.5%] rotate-3',
+              'bottom-[7%] left-[2.5%] -rotate-2',
+              'top-[7%] right-[2.5%] rotate-3',
+              'top-[26%] right-[5.5%] -rotate-2',
+              'top-[47%] right-[1.5%] rotate-2',
+              'top-[67%] right-[5.5%] -rotate-3',
+              'bottom-[7%] right-[2%] rotate-2',
+            ];
+            return (
+              <div className="hidden xl:block absolute inset-0 max-w-[1440px] mx-auto pointer-events-none">
+                {coreCompanies.slice(0, floatPositions.length).map((c, idx) => {
+                  const isSelected = authMode === 'register' && authCompany === c.id;
+                  return (
+                    <div
+                      key={c.id}
+                      className={`absolute ${floatPositions[idx]} pointer-events-auto`}
+                      style={{
+                        animation: `prosurFloat ${5.5 + (idx % 3) * 1.1}s ease-in-out ${(idx * 0.45).toFixed(2)}s infinite`
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (authMode === 'register') setAuthCompany(c.id);
+                        }}
+                        title={authMode === 'register' ? `Seleccionar ${c.name} (${c.subtitle})` : `${c.name} — ${c.subtitle}`}
+                        className={`w-[126px] h-[60px] px-3.5 py-2.5 rounded-2xl bg-white/95 backdrop-blur-sm border flex items-center justify-center shadow-[0_10px_30px_-10px_rgba(15,23,42,0.12)] transition-all duration-300 hover:scale-105 hover:shadow-xl ${
+                          authMode === 'register' ? 'cursor-pointer' : 'cursor-default'
+                        } ${
+                          isSelected
+                            ? 'border-[#CC2027] ring-2 ring-[#CC2027]/30 scale-105'
+                            : 'border-gray-200/80 hover:border-gray-300'
+                        }`}
+                      >
+                        <img src={c.logo} alt={c.name} className="max-h-7 max-w-full object-contain" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
+
+          {/* Tarjeta Central Ultra-Limpia */}
+          <div className="relative z-10 w-full max-w-4xl bg-white rounded-[28px] border border-gray-200/80 shadow-[0_24px_70px_-15px_rgba(15,23,42,0.12)] overflow-hidden">
             <div className="grid grid-cols-1 md:grid-cols-12">
 
-              {/* Panel Izquierdo: Glassmorphism Ejecutivo & Spotlight Interactivo */}
-              <div className="md:col-span-5 bg-gradient-to-br from-[#0b1120] via-[#111827] to-[#1a0f14] p-7 sm:p-9 text-white flex flex-col justify-between relative overflow-hidden">
-                {/* Acentos ambientales sutiles Prosur + toque decembrino ejecutivo */}
-                <div className="absolute -top-24 -right-24 w-64 h-64 rounded-full bg-[#CC2027]/20 blur-3xl pointer-events-none" />
-                <div className="absolute -bottom-24 -left-20 w-56 h-56 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
-                <div
-                  className="absolute inset-0 opacity-[0.06] pointer-events-none"
-                  style={{
-                    backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.8) 1px, transparent 0)',
-                    backgroundSize: '20px 20px'
-                  }}
-                />
+              {/* Panel Izquierdo: Corporativo Prosur Limpio */}
+              <div className="md:col-span-5 bg-gradient-to-br from-[#0F172A] via-[#131C31] to-[#260D14] p-8 sm:p-10 text-white flex flex-col justify-between relative overflow-hidden">
+                <div className="absolute -top-24 -right-24 w-64 h-64 rounded-full bg-[#CC2027]/25 blur-3xl pointer-events-none" />
+                <div className="absolute -bottom-28 -left-20 w-64 h-64 rounded-full bg-[#CC2027]/15 blur-3xl pointer-events-none" />
 
                 <div className="relative z-10">
-                  <div className="flex items-center justify-between mb-6">
-                    <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-white/[0.07] border border-white/10 backdrop-blur-sm">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                      <span className="text-[11px] font-medium text-gray-200">
-                        Acceso Seguro · Portal Oficial
-                      </span>
-                    </div>
+                  <div className="inline-flex items-center px-4 py-2.5 rounded-2xl bg-white shadow-sm mb-8">
+                    <img src="/logoprosur.png" alt="Grupo Prosur" className="h-7 w-auto object-contain" />
                   </div>
 
-                  <h2 className="text-2xl sm:text-[26px] font-extrabold tracking-tight leading-[1.2] mb-3 text-white">
-                    Portal de Proyectos{' '}
-                    <span className="bg-gradient-to-r from-white via-red-100 to-red-300 bg-clip-text text-transparent">
-                      Grupo Prosur
-                    </span>
+                  <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight mb-3 text-white">
+                    Portal de Proyectos
                   </h2>
-                  <p className="text-xs text-gray-300/85 leading-relaxed mb-6">
-                    Registra tu solución, documenta tus avances con métricas reales y agenda tu demo de validación.
+                  <p className="text-sm text-gray-300/90 leading-relaxed">
+                    Registra tu solución de IA, documenta tus avances con métricas reales y agenda tu demo de validación.
                   </p>
-
-                  {/* Spotlight Dinámico de Empresa */}
-                  {(() => {
-                    const activeId = spotlightCompanyId || (authMode === 'register' ? authCompany : 'prosur');
-                    const spotlightCompany = PARTICIPATING_COMPANIES.find(c => c.id === activeId) || PARTICIPATING_COMPANIES[0];
-                    const coreCompanies = PARTICIPATING_COMPANIES.filter(c => !['otros', 'multiempresa'].includes(c.id));
-
-                    return (
-                      <div className="space-y-3 pt-5 border-t border-white/10">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
-                            Ecosistema Grupo Prosur
-                          </span>
-                          <span className="text-[10px] font-medium text-gray-400">
-                            {coreCompanies.length} filiales
-                          </span>
-                        </div>
-
-                        {/* Tarjeta Spotlight Glassmorphism */}
-                        <div className="bg-white/[0.07] backdrop-blur-md border border-white/15 rounded-2xl p-3 flex items-center gap-3 transition-all duration-300">
-                          <div className="w-11 h-11 rounded-xl bg-white p-1.5 flex items-center justify-center shrink-0 shadow-sm">
-                            <img
-                              src={spotlightCompany.logo}
-                              alt={spotlightCompany.name}
-                              className="max-h-7 max-w-full object-contain"
-                            />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="text-xs font-bold text-white truncate">{spotlightCompany.name}</div>
-                            <div className="text-[11px] text-gray-300/80 truncate">{spotlightCompany.subtitle}</div>
-                          </div>
-                          <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-red-200 border border-white/10 shrink-0">
-                            Activa
-                          </span>
-                        </div>
-
-                        {/* Grid Interactivo de Empresas */}
-                        <div className="grid grid-cols-5 gap-1.5">
-                          {coreCompanies.map(c => {
-                            const isSpotlit = spotlightCompany.id === c.id;
-                            return (
-                              <button
-                                key={c.id}
-                                type="button"
-                                onMouseEnter={() => setSpotlightCompanyId(c.id)}
-                                onClick={() => {
-                                  setSpotlightCompanyId(c.id);
-                                  if (authMode === 'register') setAuthCompany(c.id);
-                                }}
-                                title={`${c.name} — ${c.subtitle}`}
-                                className={`bg-white/95 hover:bg-white p-1.5 rounded-xl flex items-center justify-center h-10 transition-all duration-200 cursor-pointer ${
-                                  isSpotlit
-                                    ? 'ring-2 ring-[#CC2027] ring-offset-1 ring-offset-[#111827] scale-[1.04] shadow-md'
-                                    : 'opacity-85 hover:opacity-100 hover:scale-[1.03]'
-                                }`}
-                              >
-                                <img src={c.logo} alt={c.name} className="max-h-6 max-w-full object-contain" />
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {/* Tarjeta Multi Empresa */}
-                        <button
-                          type="button"
-                          onMouseEnter={() => setSpotlightCompanyId('multiempresa')}
-                          onClick={() => {
-                            setSpotlightCompanyId('multiempresa');
-                            if (authMode === 'register') setAuthCompany('multiempresa');
-                          }}
-                          className={`w-full text-left bg-white/[0.06] hover:bg-white/[0.11] backdrop-blur-sm p-2.5 rounded-xl border transition-all duration-200 flex items-center gap-2.5 cursor-pointer ${
-                            spotlightCompany.id === 'multiempresa'
-                              ? 'border-[#CC2027]/70 bg-white/[0.12]'
-                              : 'border-white/10'
-                          }`}
-                        >
-                          <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center shrink-0">
-                            <img src="/logoprosur.png" alt="Multi Empresa" className="h-4 object-contain" />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="text-xs font-bold text-white leading-tight">Multi Empresa</div>
-                            <div className="text-[10px] text-gray-300/80">Equipos transversales del Grupo</div>
-                          </div>
-                          <ChevronRight className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-                        </button>
-                      </div>
-                    );
-                  })()}
                 </div>
 
-                <div className="pt-6 mt-6 border-t border-white/10 flex items-center justify-between text-[11px] text-gray-400 font-medium relative z-10">
-                  <span className="inline-flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                    Acceso cifrado
-                  </span>
-                  <span>Mejora Continua · Prosur</span>
+                <div className="pt-8 mt-10 border-t border-white/10 flex items-center gap-2 text-xs text-gray-300/80 font-medium relative z-10">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>Gerencia de Mejora Continua · Grupo Prosur</span>
                 </div>
               </div>
 
-              {/* Panel Derecho: Formulario Ejecutivo */}
-              <div className="md:col-span-7 p-7 sm:p-10 lg:p-11 flex flex-col justify-center bg-white">
+              {/* Panel Derecho: Formulario Airy & Moderno */}
+              <div className="md:col-span-7 p-8 sm:p-11 lg:p-12 flex flex-col justify-center bg-white">
                 {authStep === 'otp' && otpState ? (
                   <form onSubmit={handleVerifyOtp} className="space-y-5">
                     <div className="w-12 h-12 rounded-2xl bg-red-50 border border-red-100 flex items-center justify-center">
                       <ShieldCheck className="w-6 h-6 text-[#CC2027]" />
                     </div>
                     <div>
-                      <h3 className="text-2xl font-black text-gray-900 tracking-tight">
+                      <h3 className="text-2xl font-bold text-gray-900 tracking-tight">
                         {otpState.purpose === 'register' ? 'Confirma tu correo' : 'Verificación en dos pasos'}
                       </h3>
                       <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-                        Ingresa el código de 6 dígitos enviado a <span className="font-bold text-gray-800">{otpState.email}</span>. Vence en 10 minutos.
+                        Ingresa el código de 6 dígitos enviado a <span className="font-semibold text-gray-800">{otpState.email}</span>. Vence en 10 minutos.
                       </p>
                     </div>
 
@@ -3272,7 +3223,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                     </div>
                   )}
 
-                  <h3 className="text-2xl font-black text-gray-900 tracking-tight">
+                  <h3 className="text-2xl font-bold text-gray-900 tracking-tight">
                     {authMode === 'login'
                       ? 'Bienvenido de vuelta'
                       : authMode === 'register'
