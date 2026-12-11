@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { Search, ChevronUp, ChevronRight, BookOpen, Terminal, CheckCircle2, Play, ArrowLeft, Layout, ShieldAlert, ShieldCheck, Lock, Cpu, Database, Network, Key, Code, Boxes, Activity, Eye, RefreshCw, FileJson, Rocket, Globe, MessageCircle, Menu, X, Users, Calendar, Award, Trophy, Sparkles, Layers, Zap } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Search, ChevronUp, ChevronRight, BookOpen, Terminal, CheckCircle2, Play, ArrowLeft, Layout, ShieldAlert, ShieldCheck, Lock, Cpu, Database, Network, Key, Code, Boxes, Activity, Eye, RefreshCw, FileJson, Rocket, Globe, MessageCircle, Menu, X, Users, Calendar, Award, Trophy, Sparkles, Layers, Zap, LogIn, Snowflake } from 'lucide-react';
 import FuturoMundial from './components/FuturoMundial';
 import ProjectPortal from './components/ProjectPortal';
+import PreviousEdition from './components/PreviousEdition';
 
 const SYLLABUS = [
   {
@@ -839,6 +840,264 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { has
   }
 }
 
+// --- ENTORNO NAVIDEÑO: NIEVE SUTIL EN CANVAS ---
+function ChristmasSnow({ enabled }: { enabled: boolean }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let animationFrameId: number;
+    let width = (canvas.width = window.innerWidth);
+    let height = (canvas.height = window.innerHeight);
+
+    const handleResize = () => {
+      if (!canvas) return;
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    };
+    window.addEventListener('resize', handleResize);
+
+    const count = Math.min(55, Math.max(24, Math.floor(width / 28)));
+    const flakes = Array.from({ length: count }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      r: Math.random() * 2.2 + 1.0,
+      speedY: Math.random() * 0.65 + 0.3,
+      speedX: (Math.random() - 0.5) * 0.35,
+      opacity: Math.random() * 0.42 + 0.18,
+      driftPhase: Math.random() * Math.PI * 2,
+    }));
+
+    const render = () => {
+      ctx.clearRect(0, 0, width, height);
+      for (const f of flakes) {
+        f.driftPhase += 0.012;
+        f.y += f.speedY;
+        f.x += f.speedX + Math.sin(f.driftPhase) * 0.22;
+
+        if (f.y > height + 8) {
+          f.y = -8;
+          f.x = Math.random() * width;
+        }
+        if (f.x > width + 8) f.x = -8;
+        if (f.x < -8) f.x = width + 8;
+
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(226, 232, 240, ${f.opacity})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(1, f.opacity + 0.25)})`;
+        ctx.lineWidth = 0.5;
+        ctx.stroke();
+      }
+      animationFrameId = requestAnimationFrame(render);
+    };
+
+    animationFrameId = requestAnimationFrame(render);
+
+    return () => {
+      cancelAnimationFrame(animationFrameId);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [enabled]);
+
+  if (!enabled) return null;
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="fixed inset-0 pointer-events-none z-[60]"
+    />
+  );
+}
+
+// --- BARRA DE NAVEGACIÓN SUPERIOR UNIFICADA ---
+interface TopNavBarProps {
+  currentView: string;
+  onSelectView: (view: string) => void;
+  onOpenPortal: () => void;
+  snowEnabled: boolean;
+  onToggleSnow: () => void;
+}
+
+function TopNavBar({
+  currentView,
+  onSelectView,
+  onOpenPortal,
+  snowEnabled,
+  onToggleSnow,
+}: TopNavBarProps) {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const navTabs = [
+    { id: 'landing', label: 'Concurso 2026–2027' },
+    { id: 'futuro-mundial', label: 'Innovaciones IA 2026' },
+    { id: 'course', label: 'Academia Prosur' },
+    { id: 'previous-edition', label: 'Edición Anterior' },
+  ];
+
+  return (
+    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-gray-200/80 shadow-xs">
+      {/* Acento navideño ejecutivo en el borde superior */}
+      <div className="h-[2px] w-full bg-gradient-to-r from-[#CC2027] via-amber-400/80 to-emerald-700/80" />
+
+      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-4">
+        {/* Marca */}
+        <button
+          onClick={() => {
+            onSelectView('landing');
+            setMobileMenuOpen(false);
+          }}
+          className="flex items-center gap-3 sm:gap-4 text-left cursor-pointer shrink-0 group"
+        >
+          <img
+            src="/logoprosur.png"
+            alt="Grupo PROSUR"
+            className="h-9 sm:h-11 lg:h-12 w-auto object-contain"
+          />
+          <div className="hidden xl:flex flex-col border-l border-gray-200 pl-4">
+            <span className="text-[11px] tracking-[0.14em] font-black text-gray-800 uppercase leading-tight group-hover:text-[#CC2027] transition-colors">
+              Reto de IA
+            </span>
+            <span className="text-[10px] tracking-wider font-semibold text-amber-700 flex items-center gap-1 mt-0.5">
+              <Sparkles className="w-3 h-3 text-amber-500" />
+              Edición Navideña · Dic 2026
+            </span>
+          </div>
+        </button>
+
+        {/* Navegación Desktop Horizontal con Active Underline */}
+        <nav className="hidden lg:flex items-center h-full gap-1 xl:gap-2">
+          {navTabs.map((tab) => {
+            const isActive = currentView === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => onSelectView(tab.id)}
+                className={`relative h-full px-3 xl:px-4 flex items-center text-[11px] font-bold tracking-[0.11em] uppercase transition-colors cursor-pointer whitespace-nowrap ${
+                  isActive
+                    ? 'text-[#CC2027]'
+                    : 'text-gray-600 hover:text-gray-950'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`absolute bottom-0 left-3 right-3 h-[2.5px] rounded-full transition-all duration-300 ${
+                    isActive
+                      ? 'bg-[#CC2027] opacity-100 scale-x-100'
+                      : 'bg-gray-300 opacity-0 scale-x-0'
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Acciones Derecha Desktop + Móvil */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          {/* Toggle discreto de Nieve Navideña */}
+          <button
+            onClick={onToggleSnow}
+            aria-pressed={snowEnabled}
+            title={snowEnabled ? 'Pausar nieve navideña' : 'Activar nieve navideña'}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[10px] font-bold tracking-wider uppercase border transition-all cursor-pointer ${
+              snowEnabled
+                ? 'bg-sky-50/90 text-sky-800 border-sky-200 hover:bg-sky-100'
+                : 'bg-gray-50 text-gray-400 border-gray-200 hover:text-gray-600'
+            }`}
+          >
+            <Snowflake className={`w-3.5 h-3.5 ${snowEnabled ? 'text-sky-600' : 'text-gray-400'}`} />
+            <span className="hidden sm:inline">{snowEnabled ? 'Nieve' : 'Pausa'}</span>
+          </button>
+
+          {/* Botón Iniciar Sesión -> Portal */}
+          <button
+            onClick={() => {
+              onOpenPortal();
+              setMobileMenuOpen(false);
+            }}
+            className="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full text-[11px] font-black tracking-[0.1em] uppercase text-white bg-[#CC2027] hover:bg-[#b01b21] shadow-xs hover:shadow-md active:scale-95 transition-all cursor-pointer"
+            title="Iniciar Sesión en el Portal de Proyectos"
+          >
+            <LogIn className="w-3.5 h-3.5 text-white" />
+            <span>Iniciar Sesión</span>
+          </button>
+
+          {/* Botón Menú Móvil (< lg) */}
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="lg:hidden p-2 text-gray-600 hover:text-gray-900 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer"
+            aria-label="Menú"
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Menú Desplegable Móvil */}
+      {mobileMenuOpen && (
+        <div className="lg:hidden bg-white border-t border-gray-100 px-5 py-4 shadow-lg animate-in fade-in slide-in-from-top-2 duration-200">
+          <div className="flex items-center justify-between pb-3 mb-3 border-b border-gray-100">
+            <span className="text-[10px] font-bold tracking-widest uppercase text-amber-700 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+              Edición Navideña · Dic 2026
+            </span>
+          </div>
+
+          <nav className="flex flex-col space-y-1.5 text-[11px] font-bold tracking-[0.11em] uppercase text-gray-600">
+            {navTabs.map((tab) => {
+              const isActive = currentView === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => {
+                    onSelectView(tab.id);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`py-2.5 px-3 rounded-xl text-left flex items-center justify-between transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-red-50 text-[#CC2027] font-black'
+                      : 'hover:bg-gray-50 hover:text-gray-900'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {isActive && <span className="w-2 h-2 rounded-full bg-[#CC2027]" />}
+                </button>
+              );
+            })}
+
+            {currentView === 'landing' && (
+              <div className="pt-2 mt-2 border-t border-gray-100 grid grid-cols-2 gap-1.5 text-[10px]">
+                <a href="#proposito" onClick={() => setMobileMenuOpen(false)} className="py-2 px-2.5 rounded-lg bg-gray-50 hover:text-[#CC2027]">Propósito</a>
+                <a href="#categorias" onClick={() => setMobileMenuOpen(false)} className="py-2 px-2.5 rounded-lg bg-gray-50 hover:text-[#CC2027]">5 Categorías</a>
+                <a href="#scorecard" onClick={() => setMobileMenuOpen(false)} className="py-2 px-2.5 rounded-lg bg-gray-50 hover:text-[#CC2027]">Scorecard</a>
+                <a href="#premios" onClick={() => setMobileMenuOpen(false)} className="py-2 px-2.5 rounded-lg bg-gray-50 text-[#CC2027]">Premios ★</a>
+              </div>
+            )}
+
+            <button
+              onClick={() => {
+                onOpenPortal();
+                setMobileMenuOpen(false);
+              }}
+              className="w-full mt-3 py-3 px-4 rounded-xl bg-[#CC2027] hover:bg-[#b01b21] text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+            >
+              <LogIn className="w-4 h-4" />
+              <span>Iniciar Sesión · Portal</span>
+            </button>
+          </nav>
+        </div>
+      )}
+    </header>
+  );
+}
+
 // --- COMPONENTE PRINCIPAL (LANDING) ---
 export default function App() {
   const [currentView, setCurrentView] = useState(() => {
@@ -847,11 +1106,29 @@ export default function App() {
   const [portalCategory, setPortalCategory] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<any>(null);
   const [showEnrollModal, setShowEnrollModal] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [snowEnabled, setSnowEnabled] = useState(() => {
+    const saved = localStorage.getItem('prosur_christmas_snow');
+    if (saved !== null) return saved === 'true';
+    return !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  });
+
+  const handleToggleSnow = () => {
+    setSnowEnabled((prev) => {
+      const next = !prev;
+      localStorage.setItem('prosur_christmas_snow', String(next));
+      return next;
+    });
+  };
 
   const handleSetView = (view: string) => {
     localStorage.setItem('prosur_current_view', view);
     setCurrentView(view);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenPortal = () => {
+    setPortalCategory(null);
+    handleSetView('portal');
   };
 
   if (currentView === 'course') {
@@ -870,153 +1147,49 @@ export default function App() {
     );
   }
 
+  if (currentView === 'previous-edition') {
+    return (
+      <div className="min-h-screen bg-[#f9fafb] text-[#1a1a1a] font-sans antialiased selection:bg-red-600 selection:text-white">
+        <ChristmasSnow enabled={snowEnabled} />
+        <TopNavBar
+          currentView={currentView}
+          onSelectView={handleSetView}
+          onOpenPortal={handleOpenPortal}
+          snowEnabled={snowEnabled}
+          onToggleSnow={handleToggleSnow}
+        />
+        <PreviousEdition setView={handleSetView} />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-white text-[#1a1a1a] font-sans antialiased selection:bg-red-600 selection:text-white">
-      
-      {/* Header - Prosur Style */}
-      <header className="sticky top-0 z-50 bg-white border-b border-gray-100 shadow-sm">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-20 sm:h-24 flex items-center justify-between">
-          <div className="flex items-center gap-3 sm:gap-6">
-            <img src="/logoprosur.png" alt="Grupo PROSUR" className="h-9 sm:h-12 lg:h-14 w-auto object-contain" />
-            <span className="text-[13px] tracking-widest font-bold text-gray-400 hidden md:block border-l border-gray-200 pl-6">
-              RETO DE INTELIGENCIA ARTIFICIAL
-            </span>
+      <ChristmasSnow enabled={snowEnabled} />
+
+      <TopNavBar
+        currentView={currentView}
+        onSelectView={handleSetView}
+        onOpenPortal={handleOpenPortal}
+        snowEnabled={snowEnabled}
+        onToggleSnow={handleToggleSnow}
+      />
+
+      {/* Sub-nav de secciones del Concurso */}
+      <div className="border-b border-gray-100 hidden md:block bg-white">
+        <div className="max-w-[1600px] mx-auto px-6 h-11 flex items-center justify-between text-[10px] font-bold tracking-[0.1em] uppercase text-gray-400">
+          <div className="flex items-center gap-8">
+            <span className="text-[#1a1a1a]">CONVOCATORIA 2026–2027</span>
+            <a href="#proposito" className="hover:text-[#E30613] transition-colors">PROPÓSITO</a>
+            <a href="#categorias" className="hover:text-[#E30613] transition-colors">5 CATEGORÍAS</a>
+            <a href="#scorecard" className="hover:text-[#E30613] transition-colors">100 PUNTOS</a>
+            <a href="#premios" className="hover:text-[#E30613] transition-colors text-[#CC2027]">PREMIOS</a>
+            <a href="#etapas" className="hover:text-[#E30613] transition-colors">ETAPAS</a>
           </div>
-
-          {/* Opciones directas para celular (< lg) - Diseño elegante, limpio y sin contaminar */}
-          <div className="flex lg:hidden items-center gap-1.5 sm:gap-2">
-            <button 
-              onClick={() => { handleSetView('futuro-mundial'); setMobileMenuOpen(false); }}
-              className="group flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-[10px] sm:text-[11px] font-bold tracking-[0.12em] uppercase text-gray-700 hover:text-[#E30613] bg-gray-50/90 hover:bg-white border border-gray-200/90 hover:border-[#E30613]/40 shadow-xs active:scale-95 transition-all cursor-pointer"
-              title="Futuro Mundial"
-            >
-              <Globe className="w-3.5 h-3.5 text-gray-400 group-hover:text-[#E30613] transition-colors" />
-              <span className="hidden sm:inline">Futuro Mundial</span>
-              <span className="sm:hidden">Futuro</span>
-            </button>
-            
-            <button 
-              onClick={() => { handleSetView('course'); setMobileMenuOpen(false); }}
-              className="flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[10px] sm:text-[11px] font-bold tracking-[0.12em] uppercase text-white bg-[#E30613] hover:bg-[#b80510] shadow-sm active:scale-95 transition-all cursor-pointer"
-              title="Academia Prosur"
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Academia Prosur</span>
-              <span className="sm:hidden">Academia</span>
-            </button>
-
-            <button 
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-1.5 sm:p-2 text-gray-500 hover:text-gray-900 rounded-lg hover:bg-gray-100 transition-colors ml-0.5 cursor-pointer"
-              aria-label="Menú"
-            >
-              {mobileMenuOpen ? <X className="w-4 h-4 sm:w-5 sm:h-5 text-gray-700" /> : <Menu className="w-4 h-4 sm:w-5 sm:h-5 text-gray-700" />}
-            </button>
-          </div>
-          
-          <nav className="hidden lg:flex items-center gap-6 xl:gap-7 text-[11px] font-bold tracking-[0.12em] uppercase text-gray-600">
-            <a href="#proposito" className="hover:text-[#E30613] transition-colors">Propósito</a>
-            <a href="#categorias" className="hover:text-[#E30613] transition-colors">Categorías</a>
-            <a href="#scorecard" className="hover:text-[#E30613] transition-colors">Scorecard</a>
-            <a href="#premios" className="hover:text-[#E30613] transition-colors text-[#CC2027] font-black">Premios</a>
-            <a href="#etapas" className="hover:text-[#E30613] transition-colors">Etapas</a>
-
-            <div className="h-4 w-[1px] bg-gray-200 hidden xl:block"></div>
-
-            <button 
-              onClick={() => handleSetView('futuro-mundial')}
-              className="hover:text-[#E30613] transition-colors cursor-pointer flex items-center gap-1.5"
-            >
-              <Globe className="w-3.5 h-3.5 text-gray-400" />
-              <span>Futuro Mundial</span>
-            </button>
-
-            <button 
-              onClick={() => handleSetView('course')}
-              className="hover:text-[#E30613] transition-colors cursor-pointer flex items-center gap-1.5"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-gray-400" />
-              <span>Academia Prosur</span>
-            </button>
-
-            <button 
-              onClick={() => { setPortalCategory(null); handleSetView('portal'); }}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-full text-[11px] font-black tracking-[0.12em] uppercase text-white bg-[#CC2027] hover:bg-[#b01b21] shadow-xs hover:shadow-md active:scale-95 transition-all cursor-pointer ml-1"
-              title="Registrar Proyecto / Iniciar Sesión"
-            >
-              <Users className="w-3.5 h-3.5 text-white" />
-              <span>Portal Proyectos</span>
-            </button>
-          </nav>
-        </div>
-
-        {/* Menú Desplegable Móvil */}
-        {mobileMenuOpen && (
-          <div className="lg:hidden bg-white border-t border-gray-100 px-6 py-4 shadow-lg animate-in fade-in slide-in-from-top-2 duration-200">
-            <nav className="flex flex-col space-y-3 text-[11px] font-bold tracking-[0.12em] uppercase text-gray-600">
-              <a 
-                href="#proposito" 
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-2 hover:text-[#E30613] transition-colors border-b border-gray-50 flex items-center justify-between"
-              >
-                <span>Propósito</span>
-                <span className="text-gray-300 text-xs">→</span>
-              </a>
-              <a 
-                href="#categorias" 
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-2 hover:text-[#E30613] transition-colors border-b border-gray-50 flex items-center justify-between"
-              >
-                <span>5 Categorías</span>
-                <span className="text-gray-300 text-xs">→</span>
-              </a>
-              <a 
-                href="#scorecard" 
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-2 hover:text-[#E30613] transition-colors border-b border-gray-50 flex items-center justify-between"
-              >
-                <span>Scorecard (100 Puntos)</span>
-                <span className="text-gray-300 text-xs">→</span>
-              </a>
-              <a 
-                href="#premios" 
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-2 hover:text-[#E30613] transition-colors border-b border-gray-50 flex items-center justify-between text-[#CC2027] font-black"
-              >
-                <span>Premios e Incentivos</span>
-                <span className="text-red-400 text-xs font-bold">★</span>
-              </a>
-              <a 
-                href="#etapas" 
-                onClick={() => setMobileMenuOpen(false)}
-                className="py-2 hover:text-[#E30613] transition-colors border-b border-gray-50 flex items-center justify-between"
-              >
-                <span>Etapas y Cronograma</span>
-                <span className="text-gray-300 text-xs">→</span>
-              </a>
-
-              {/* Botón Destacado Móvil: Portal de Proyectos */}
-              <button 
-                onClick={() => { setPortalCategory(null); handleSetView('portal'); setMobileMenuOpen(false); }}
-                className="w-full mt-2 py-3 px-4 rounded-xl bg-gray-900 text-white font-black text-xs uppercase tracking-wider flex items-center justify-between shadow-sm cursor-pointer"
-              >
-                <div className="flex items-center gap-2">
-                  <Users className="w-4 h-4 text-red-400" />
-                  <span>Portal Proyectos / Registro</span>
-                </div>
-                <span>→</span>
-              </button>
-            </nav>
-          </div>
-        )}
-      </header>
-
-      {/* Sub-nav */}
-      <div className="border-b border-gray-100 hidden md:block">
-        <div className="max-w-[1600px] mx-auto px-6 h-12 flex items-center gap-8 text-[10px] font-bold tracking-[0.1em] uppercase text-gray-400">
-          <span className="text-[#1a1a1a]">CONVOCATORIA</span>
-          <a href="#categorias" className="hover:text-[#E30613] transition-colors">5 CATEGORÍAS</a>
-          <a href="#scorecard" className="hover:text-[#E30613] transition-colors">100 PUNTOS</a>
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
+            <Snowflake className="w-3 h-3 text-emerald-700" />
+            Felices Fiestas · Grupo PROSUR
+          </span>
         </div>
       </div>
 
@@ -1476,7 +1649,8 @@ export default function App() {
               <li><a href="/Base_IA_Grupo_Prosur.pdf" target="_blank" rel="noopener noreferrer" className="text-sm text-gray-400 hover:text-white transition-colors">Bases Oficiales</a></li>
               <li><a href="#" className="text-sm text-gray-400 hover:text-white transition-colors">Inscripciones</a></li>
               <li><button onClick={() => handleSetView('course')} className="text-sm text-gray-400 hover:text-white transition-colors cursor-pointer">Academia Prosur</button></li>
-              <li><button onClick={() => handleSetView('futuro-mundial')} className="text-sm text-teal-400 hover:text-teal-300 font-semibold transition-colors cursor-pointer">Futuro Mundial (WEF)</button></li>
+              <li><button onClick={() => handleSetView('futuro-mundial')} className="text-sm text-teal-400 hover:text-teal-300 font-semibold transition-colors cursor-pointer">Innovaciones IA 2026 (WEF)</button></li>
+              <li><button onClick={() => handleSetView('previous-edition')} className="text-sm text-amber-400 hover:text-amber-300 font-semibold transition-colors cursor-pointer">Edición Anterior (Ganadores)</button></li>
             </ul>
           </div>
           

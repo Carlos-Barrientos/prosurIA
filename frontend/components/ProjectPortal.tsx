@@ -404,6 +404,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
   const [authCompany, setAuthCompany] = useState('prosur');
   const [authTargetCompanies, setAuthTargetCompanies] = useState<string[]>([]);
   const [authCategory, setAuthCategory] = useState(initialCategory || 'A');
+  const [spotlightCompanyId, setSpotlightCompanyId] = useState<string | null>(null);
 
   // Modal para edición de proyecto por parte del Administrador
   const [editingProject, setEditingProject] = useState<ProjectData | null>(null);
@@ -2243,62 +2244,157 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
       )}
 
       {!currentUser ? (
-        <div className="max-w-5xl mx-auto px-4 py-12 sm:py-16">
-          <div className="bg-white rounded-3xl border border-gray-200/90 shadow-2xl overflow-hidden">
+        <div className="max-w-5xl mx-auto px-4 py-8 sm:py-12">
+          <div className="bg-white rounded-[28px] border border-gray-200/80 shadow-[0_24px_70px_-15px_rgba(15,23,42,0.14)] overflow-hidden">
             <div className="grid grid-cols-1 md:grid-cols-12">
-              
-              <div className="md:col-span-5 bg-gradient-to-br from-[#0f172a] via-[#111827] to-[#1e293b] p-8 sm:p-9 text-white flex flex-col justify-between relative overflow-hidden">
-                <div className="absolute -top-24 -right-24 w-56 h-56 rounded-full bg-[#CC2027]/15 blur-3xl pointer-events-none" />
+
+              {/* Panel Izquierdo: Glassmorphism Ejecutivo & Spotlight Interactivo */}
+              <div className="md:col-span-5 bg-gradient-to-br from-[#0b1120] via-[#111827] to-[#1a0f14] p-7 sm:p-9 text-white flex flex-col justify-between relative overflow-hidden">
+                {/* Acentos ambientales sutiles Prosur + toque decembrino ejecutivo */}
+                <div className="absolute -top-24 -right-24 w-64 h-64 rounded-full bg-[#CC2027]/20 blur-3xl pointer-events-none" />
+                <div className="absolute -bottom-24 -left-20 w-56 h-56 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
+                <div
+                  className="absolute inset-0 opacity-[0.06] pointer-events-none"
+                  style={{
+                    backgroundImage: 'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.8) 1px, transparent 0)',
+                    backgroundSize: '20px 20px'
+                  }}
+                />
+
                 <div className="relative z-10">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold uppercase tracking-widest text-gray-200 mb-5">
-                    <Sparkles className="w-3 h-3 text-red-400" />
-                    Reto IA 2026–2027
-                  </span>
-                  <h2 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight mb-3">
-                    Portal de Proyectos Grupo Prosur
+                  <div className="flex items-center justify-between mb-6">
+                    <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-white/[0.07] border border-white/10 backdrop-blur-sm">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                      <span className="text-[10px] font-semibold tracking-wider uppercase text-gray-200">
+                        Edición Diciembre 2026
+                      </span>
+                    </div>
+                    <Sparkles className="w-4 h-4 text-amber-300/80" />
+                  </div>
+
+                  <h2 className="text-2xl sm:text-[28px] font-black tracking-tight leading-[1.15] mb-3 text-white">
+                    Portal de Proyectos{' '}
+                    <span className="bg-gradient-to-r from-white via-red-100 to-red-300 bg-clip-text text-transparent">
+                      Grupo Prosur
+                    </span>
                   </h2>
-                  <p className="text-xs text-gray-300/80 leading-relaxed mb-8">
+                  <p className="text-xs text-gray-300/85 leading-relaxed mb-6">
                     Registra tu solución, documenta tus avances con métricas reales y agenda tu demo de validación.
                   </p>
 
-                  <div className="space-y-3 pt-6 border-t border-white/10">
-                    <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block">
-                      Empresas Participantes
-                    </span>
-                    <div className="grid grid-cols-3 gap-2">
-                      {PARTICIPATING_COMPANIES.filter(c => !['otros', 'multiempresa'].includes(c.id)).map(c => (
-                        <div key={c.id} className="bg-white p-1.5 rounded-xl flex items-center justify-center h-11 shadow-xs hover:scale-[1.03] transition-transform" title={c.name}>
-                          <img src={c.logo} alt={c.name} className="max-h-7 max-w-full object-contain" />
-                        </div>
-                      ))}
-                    </div>
+                  {/* Spotlight Dinámico de Empresa */}
+                  {(() => {
+                    const activeId = spotlightCompanyId || (authMode === 'register' ? authCompany : 'prosur');
+                    const spotlightCompany = PARTICIPATING_COMPANIES.find(c => c.id === activeId) || PARTICIPATING_COMPANIES[0];
+                    const coreCompanies = PARTICIPATING_COMPANIES.filter(c => !['otros', 'multiempresa'].includes(c.id));
 
-                    <div className="bg-white/10 backdrop-blur-xs p-2.5 rounded-xl border border-white/15 flex items-center gap-2.5 mt-2">
-                      <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center shrink-0">
-                        <img src="/logoprosur.png" alt="Multi Empresa" className="h-4 object-contain" />
+                    return (
+                      <div className="space-y-3 pt-5 border-t border-white/10">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                            Ecosistema Grupo Prosur
+                          </span>
+                          <span className="text-[10px] font-medium text-gray-400">
+                            {coreCompanies.length} filiales
+                          </span>
+                        </div>
+
+                        {/* Tarjeta Spotlight Glassmorphism */}
+                        <div className="bg-white/[0.07] backdrop-blur-md border border-white/15 rounded-2xl p-3 flex items-center gap-3 transition-all duration-300">
+                          <div className="w-11 h-11 rounded-xl bg-white p-1.5 flex items-center justify-center shrink-0 shadow-sm">
+                            <img
+                              src={spotlightCompany.logo}
+                              alt={spotlightCompany.name}
+                              className="max-h-7 max-w-full object-contain"
+                            />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-bold text-white truncate">{spotlightCompany.name}</div>
+                            <div className="text-[11px] text-gray-300/80 truncate">{spotlightCompany.subtitle}</div>
+                          </div>
+                          <span className="text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-red-200 border border-white/10 shrink-0">
+                            Activa
+                          </span>
+                        </div>
+
+                        {/* Grid Interactivo de Empresas */}
+                        <div className="grid grid-cols-5 gap-1.5">
+                          {coreCompanies.map(c => {
+                            const isSpotlit = spotlightCompany.id === c.id;
+                            return (
+                              <button
+                                key={c.id}
+                                type="button"
+                                onMouseEnter={() => setSpotlightCompanyId(c.id)}
+                                onClick={() => {
+                                  setSpotlightCompanyId(c.id);
+                                  if (authMode === 'register') setAuthCompany(c.id);
+                                }}
+                                title={`${c.name} — ${c.subtitle}`}
+                                className={`bg-white/95 hover:bg-white p-1.5 rounded-xl flex items-center justify-center h-10 transition-all duration-200 cursor-pointer ${
+                                  isSpotlit
+                                    ? 'ring-2 ring-[#CC2027] ring-offset-1 ring-offset-[#111827] scale-[1.04] shadow-md'
+                                    : 'opacity-85 hover:opacity-100 hover:scale-[1.03]'
+                                }`}
+                              >
+                                <img src={c.logo} alt={c.name} className="max-h-6 max-w-full object-contain" />
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {/* Tarjeta Multi Empresa */}
+                        <button
+                          type="button"
+                          onMouseEnter={() => setSpotlightCompanyId('multiempresa')}
+                          onClick={() => {
+                            setSpotlightCompanyId('multiempresa');
+                            if (authMode === 'register') setAuthCompany('multiempresa');
+                          }}
+                          className={`w-full text-left bg-white/[0.06] hover:bg-white/[0.11] backdrop-blur-sm p-2.5 rounded-xl border transition-all duration-200 flex items-center gap-2.5 cursor-pointer ${
+                            spotlightCompany.id === 'multiempresa'
+                              ? 'border-[#CC2027]/70 bg-white/[0.12]'
+                              : 'border-white/10'
+                          }`}
+                        >
+                          <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center shrink-0">
+                            <img src="/logoprosur.png" alt="Multi Empresa" className="h-4 object-contain" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-bold text-white leading-tight">Multi Empresa</div>
+                            <div className="text-[10px] text-gray-300/80">Equipos transversales del Grupo</div>
+                          </div>
+                          <ChevronRight className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                        </button>
                       </div>
-                      <div>
-                        <div className="text-xs font-bold text-white leading-tight">Multi Empresa</div>
-                        <div className="text-[10px] text-gray-300">Equipos transversales del Grupo</div>
-                      </div>
-                    </div>
-                  </div>
+                    );
+                  })()}
                 </div>
 
-                <div className="pt-8 text-[11px] text-gray-400 font-medium relative z-10">
-                  Gerencia de Mejora Continua · Grupo Prosur
+                <div className="pt-6 mt-6 border-t border-white/10 flex items-center justify-between text-[11px] text-gray-400 font-medium relative z-10">
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                    Acceso cifrado
+                  </span>
+                  <span>Mejora Continua · Prosur</span>
                 </div>
               </div>
 
-              <div className="md:col-span-7 p-8 sm:p-11 flex flex-col justify-center bg-white">
-                {/* Switcher moderno de pestañas */}
+              {/* Panel Derecho: Formulario Ejecutivo */}
+              <div className="md:col-span-7 p-7 sm:p-10 lg:p-11 flex flex-col justify-center bg-white">
+                {/* Switcher animado de pestañas */}
                 {authMode !== 'recover' && (
-                  <div className="inline-flex p-1 bg-gray-100 rounded-xl border border-gray-200/80 mb-7 self-start">
+                  <div className="relative grid grid-cols-2 p-1 bg-gray-100/90 rounded-2xl border border-gray-200/80 mb-7 w-full max-w-[300px]">
+                    <div
+                      className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-xl bg-white shadow-sm border border-gray-200/60 transition-transform duration-300 ease-out pointer-events-none ${
+                        authMode === 'register' ? 'translate-x-full' : 'translate-x-0'
+                      }`}
+                    />
                     <button
                       type="button"
                       onClick={() => { setAuthMode('login'); setRecoverStatusMsg(null); }}
-                      className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        authMode === 'login' ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500 hover:text-gray-900'
+                      className={`relative z-10 px-4 py-2 rounded-xl text-xs font-bold transition-colors duration-200 cursor-pointer ${
+                        authMode === 'login' ? 'text-gray-900' : 'text-gray-500 hover:text-gray-900'
                       }`}
                     >
                       Iniciar Sesión
@@ -2306,8 +2402,8 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                     <button
                       type="button"
                       onClick={() => { setAuthMode('register'); setRecoverStatusMsg(null); }}
-                      className={`px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        authMode === 'register' ? 'bg-white text-[#CC2027] shadow-xs' : 'text-gray-500 hover:text-gray-900'
+                      className={`relative z-10 px-4 py-2 rounded-xl text-xs font-bold transition-colors duration-200 cursor-pointer ${
+                        authMode === 'register' ? 'text-[#CC2027]' : 'text-gray-500 hover:text-gray-900'
                       }`}
                     >
                       Inscribir Proyecto
@@ -2315,7 +2411,28 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                   </div>
                 )}
 
+                {/* Encabezado contextual */}
                 <div className="mb-6">
+                  {authMode === 'recover' && (
+                    <div className="flex items-center gap-2 mb-3">
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                        recoverStep === 'request'
+                          ? 'bg-red-50 text-[#CC2027] border border-red-200'
+                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      }`}>
+                        1. Correo
+                      </span>
+                      <div className="h-[1px] w-4 bg-gray-200" />
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                        recoverStep === 'verify'
+                          ? 'bg-red-50 text-[#CC2027] border border-red-200'
+                          : 'bg-gray-100 text-gray-400 border border-gray-200'
+                      }`}>
+                        2. Código y clave
+                      </span>
+                    </div>
+                  )}
+
                   <h3 className="text-2xl font-black text-gray-900 tracking-tight">
                     {authMode === 'login'
                       ? 'Bienvenido de vuelta'
@@ -2333,12 +2450,16 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                 </div>
 
                 {recoverStatusMsg && (
-                  <div className={`mb-5 p-3.5 rounded-xl border text-xs leading-relaxed ${
+                  <div className={`mb-5 p-3.5 rounded-xl border text-xs leading-relaxed flex items-start gap-2.5 ${
                     recoverStatusMsg.type === 'success'
                       ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                       : 'bg-red-50 border-red-200 text-red-800'
                   }`}>
-                    {recoverStatusMsg.text}
+                    {recoverStatusMsg.type === 'success'
+                      ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      : <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                    }
+                    <span>{recoverStatusMsg.text}</span>
                   </div>
                 )}
 
@@ -2349,15 +2470,15 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                         <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-700 mb-1.5">
                           Correo registrado *
                         </label>
-                        <div className="relative">
-                          <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <div className="relative group">
+                          <Mail className="w-4 h-4 text-gray-400 group-focus-within:text-[#CC2027] transition-colors absolute left-3.5 top-1/2 -translate-y-1/2" />
                           <input
                             type="email"
                             required
                             value={authEmail}
                             onChange={(e) => setAuthEmail(e.target.value)}
                             placeholder="tu.correo@empresa.com.mx"
-                            className="w-full pl-10 pr-4 py-3 rounded-xl bg-gray-50/70 focus:bg-white border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027] focus:ring-2 focus:ring-red-600/10 transition-all"
+                            className="w-full pl-10 pr-4 py-3 rounded-xl bg-gray-50/80 hover:bg-gray-50 focus:bg-white border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027] focus:ring-4 focus:ring-[#CC2027]/10 transition-all"
                           />
                         </div>
                       </div>
@@ -2365,7 +2486,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                       <button
                         type="submit"
                         disabled={isRecovering}
-                        className="w-full py-3 rounded-xl bg-[#CC2027] hover:bg-[#b01b21] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider shadow-sm transition-all cursor-pointer"
+                        className="w-full py-3.5 rounded-xl bg-[#CC2027] hover:bg-[#b01b21] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider shadow-md shadow-red-600/15 hover:shadow-lg transition-all cursor-pointer active:scale-[0.99]"
                       >
                         {isRecovering ? 'Enviando código...' : 'Enviar código de recuperación'}
                       </button>
@@ -2389,8 +2510,8 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                           required
                           value={recoverCodeInput}
                           onChange={(e) => setRecoverCodeInput(e.target.value)}
-                          placeholder="Ej: 482910"
-                          className="w-full px-4 py-3 rounded-xl bg-gray-50/70 focus:bg-white border border-gray-200 text-sm font-mono tracking-widest text-center focus:outline-none focus:border-[#CC2027]"
+                          placeholder="482910"
+                          className="w-full px-4 py-3 rounded-xl bg-gray-50/80 focus:bg-white border border-gray-200 text-sm font-mono tracking-[0.35em] text-center focus:outline-none focus:border-[#CC2027] focus:ring-4 focus:ring-[#CC2027]/10 transition-all"
                         />
                       </div>
 
@@ -2398,15 +2519,15 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                         <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-700 mb-1.5">
                           Nueva contraseña *
                         </label>
-                        <div className="relative">
-                          <Lock className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <div className="relative group">
+                          <Lock className="w-4 h-4 text-gray-400 group-focus-within:text-[#CC2027] transition-colors absolute left-3.5 top-1/2 -translate-y-1/2" />
                           <input
                             type={showAuthPassword ? 'text' : 'password'}
                             required
                             value={recoverNewPassword}
                             onChange={(e) => setRecoverNewPassword(e.target.value)}
                             placeholder="Mínimo 4 caracteres"
-                            className="w-full pl-10 pr-10 py-3 rounded-xl bg-gray-50/70 focus:bg-white border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027]"
+                            className="w-full pl-10 pr-10 py-3 rounded-xl bg-gray-50/80 focus:bg-white border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027] focus:ring-4 focus:ring-[#CC2027]/10 transition-all"
                           />
                           <button
                             type="button"
@@ -2421,7 +2542,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                       <button
                         type="submit"
                         disabled={isRecovering}
-                        className="w-full py-3 rounded-xl bg-[#CC2027] hover:bg-[#b01b21] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider shadow-sm transition-all cursor-pointer"
+                        className="w-full py-3.5 rounded-xl bg-[#CC2027] hover:bg-[#b01b21] disabled:opacity-50 text-white font-bold text-xs uppercase tracking-wider shadow-md shadow-red-600/15 hover:shadow-lg transition-all cursor-pointer active:scale-[0.99]"
                       >
                         {isRecovering ? 'Actualizando...' : 'Guardar nueva contraseña'}
                       </button>
@@ -2442,15 +2563,15 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                       <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-700 mb-1.5">
                         Nombre del Colaborador o Equipo *
                       </label>
-                      <div className="relative">
-                        <User className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                        <input 
-                          type="text" 
+                      <div className="relative group">
+                        <User className="w-4 h-4 text-gray-400 group-focus-within:text-[#CC2027] transition-colors absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
                           required
-                          value={authName} 
-                          onChange={(e) => setAuthName(e.target.value)} 
+                          value={authName}
+                          onChange={(e) => setAuthName(e.target.value)}
                           placeholder="Ej: Juan Pérez / Equipo Innovación"
-                          className="w-full pl-10 pr-4 py-3 rounded-xl bg-gray-50/70 focus:bg-white border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027] focus:ring-2 focus:ring-red-600/10 transition-all"
+                          className="w-full pl-10 pr-4 py-3 rounded-xl bg-gray-50/80 hover:bg-gray-50 focus:bg-white border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027] focus:ring-4 focus:ring-[#CC2027]/10 transition-all"
                         />
                       </div>
                     </div>
@@ -2460,15 +2581,15 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                     <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-700 mb-1.5">
                       Correo Institucional *
                     </label>
-                    <div className="relative">
-                      <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input 
-                        type="email" 
+                    <div className="relative group">
+                      <Mail className="w-4 h-4 text-gray-400 group-focus-within:text-[#CC2027] transition-colors absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="email"
                         required
-                        value={authEmail} 
-                        onChange={(e) => setAuthEmail(e.target.value)} 
+                        value={authEmail}
+                        onChange={(e) => setAuthEmail(e.target.value)}
                         placeholder="tu.correo@empresa.com.mx"
-                        className="w-full pl-10 pr-4 py-3 rounded-xl bg-gray-50/70 focus:bg-white border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027] focus:ring-2 focus:ring-red-600/10 transition-all"
+                        className="w-full pl-10 pr-4 py-3 rounded-xl bg-gray-50/80 hover:bg-gray-50 focus:bg-white border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027] focus:ring-4 focus:ring-[#CC2027]/10 transition-all"
                       />
                     </div>
                   </div>
@@ -2486,21 +2607,21 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                             setRecoverStep('request');
                             setRecoverStatusMsg(null);
                           }}
-                          className="text-[11px] font-semibold text-[#CC2027] hover:underline cursor-pointer"
+                          className="text-[11px] font-semibold text-[#CC2027] hover:text-[#a0161c] hover:underline cursor-pointer transition-colors"
                         >
                           ¿Olvidaste tu contraseña?
                         </button>
                       )}
                     </div>
-                    <div className="relative">
-                      <Lock className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input 
+                    <div className="relative group">
+                      <Lock className="w-4 h-4 text-gray-400 group-focus-within:text-[#CC2027] transition-colors absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
                         type={showAuthPassword ? 'text' : 'password'}
                         required
-                        value={authPassword} 
-                        onChange={(e) => setAuthPassword(e.target.value)} 
+                        value={authPassword}
+                        onChange={(e) => setAuthPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full pl-10 pr-10 py-3 rounded-xl bg-gray-50/70 focus:bg-white border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027] focus:ring-2 focus:ring-red-600/10 transition-all"
+                        className="w-full pl-10 pr-10 py-3 rounded-xl bg-gray-50/80 hover:bg-gray-50 focus:bg-white border border-gray-200 text-xs focus:outline-none focus:border-[#CC2027] focus:ring-4 focus:ring-[#CC2027]/10 transition-all"
                       />
                       <button
                         type="button"
@@ -2519,24 +2640,30 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                         <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-700 mb-1.5">
                           Empresa donde implementarás la mejora *
                         </label>
-                        <select 
-                          value={authCompany} 
-                          onChange={(e) => setAuthCompany(e.target.value)}
-                          className="w-full px-3.5 py-3 rounded-xl bg-gray-50/70 focus:bg-white border border-gray-200 text-xs font-medium focus:outline-none focus:border-[#CC2027]"
-                        >
-                          {PARTICIPATING_COMPANIES.map(c => (
-                            <option key={c.id} value={c.id}>{c.name} - {c.subtitle}</option>
-                          ))}
-                        </select>
+                        <div className="relative group">
+                          <Building2 className="w-4 h-4 text-gray-400 group-focus-within:text-[#CC2027] transition-colors absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <select
+                            value={authCompany}
+                            onChange={(e) => {
+                              setAuthCompany(e.target.value);
+                              setSpotlightCompanyId(e.target.value);
+                            }}
+                            className="w-full pl-10 pr-4 py-3 rounded-xl bg-gray-50/80 hover:bg-gray-50 focus:bg-white border border-gray-200 text-xs font-medium focus:outline-none focus:border-[#CC2027] focus:ring-4 focus:ring-[#CC2027]/10 transition-all"
+                          >
+                            {PARTICIPATING_COMPANIES.map(c => (
+                              <option key={c.id} value={c.id}>{c.name} - {c.subtitle}</option>
+                            ))}
+                          </select>
+                        </div>
                       </div>
 
                       {authCompany === 'multiempresa' && (
-                        <div className="p-4 rounded-xl bg-gray-50 border border-gray-200 space-y-3">
+                        <div className="p-4 rounded-2xl bg-gray-50/90 border border-gray-200/90 space-y-3">
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-bold text-gray-900">
                               Empresas Participantes
                             </span>
-                            <span className="text-[10px] font-semibold text-gray-500 bg-white px-2 py-0.5 rounded-md border border-gray-200">
+                            <span className="text-[10px] font-semibold text-gray-600 bg-white px-2.5 py-0.5 rounded-full border border-gray-200">
                               {authTargetCompanies.length} elegidas
                             </span>
                           </div>
@@ -2545,17 +2672,17 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                             {PARTICIPATING_COMPANIES.filter(c => !['otros', 'multiempresa'].includes(c.id)).map(c => {
                               const checked = authTargetCompanies.includes(c.id);
                               return (
-                                <label 
-                                  key={c.id} 
-                                  className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer transition-all ${
-                                    checked 
-                                      ? 'bg-white border-[#CC2027] text-gray-900 font-bold shadow-2xs' 
+                                <label
+                                  key={c.id}
+                                  className={`flex items-center gap-2 p-2 rounded-xl border text-xs cursor-pointer transition-all ${
+                                    checked
+                                      ? 'bg-white border-[#CC2027] text-gray-900 font-bold shadow-2xs'
                                       : 'bg-white/80 hover:bg-white border-gray-200 text-gray-600'
                                   }`}
                                 >
-                                  <input 
-                                    type="checkbox" 
-                                    checked={checked} 
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
                                     onChange={(e) => {
                                       if (e.target.checked) {
                                         setAuthTargetCompanies([...authTargetCompanies, c.id]);
@@ -2577,25 +2704,34 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                         <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-700 mb-1.5">
                           Categoría Oficial de Registro *
                         </label>
-                        <select 
-                          value={authCategory} 
-                          onChange={(e) => setAuthCategory(e.target.value)}
-                          className="w-full px-3.5 py-3 rounded-xl bg-gray-50/70 focus:bg-white border border-gray-200 text-xs font-medium focus:outline-none focus:border-[#CC2027]"
-                        >
-                          {CATEGORIES.map(cat => (
-                            <option key={cat.id} value={cat.id}>Categoría {cat.id}: {cat.name}</option>
-                          ))}
-                        </select>
+                        <div className="relative group">
+                          <Layers className="w-4 h-4 text-gray-400 group-focus-within:text-[#CC2027] transition-colors absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <select
+                            value={authCategory}
+                            onChange={(e) => setAuthCategory(e.target.value)}
+                            className="w-full pl-10 pr-4 py-3 rounded-xl bg-gray-50/80 hover:bg-gray-50 focus:bg-white border border-gray-200 text-xs font-medium focus:outline-none focus:border-[#CC2027] focus:ring-4 focus:ring-[#CC2027]/10 transition-all"
+                          >
+                            {CATEGORIES.map(cat => (
+                              <option key={cat.id} value={cat.id}>Categoría {cat.id}: {cat.name}</option>
+                            ))}
+                          </select>
+                        </div>
                       </div>
                     </>
                   )}
 
-                  <button 
+                  <button
                     type="submit"
-                    className="w-full py-3.5 rounded-xl bg-[#CC2027] hover:bg-[#b01b21] text-white font-bold text-xs uppercase tracking-wider shadow-md hover:shadow-lg transition-all cursor-pointer mt-2 active:scale-[0.99]"
+                    className="group w-full py-3.5 rounded-xl bg-gradient-to-r from-[#CC2027] to-[#b01b21] hover:from-[#b81b22] hover:to-[#99151b] text-white font-bold text-xs uppercase tracking-wider shadow-md shadow-red-600/20 hover:shadow-lg hover:shadow-red-600/25 transition-all cursor-pointer mt-2 active:scale-[0.99] inline-flex items-center justify-center gap-2"
                   >
-                    {authMode === 'login' ? 'Entrar al Portal' : 'Registrar Proyecto'}
+                    <span>{authMode === 'login' ? 'Entrar al Portal' : 'Registrar Proyecto'}</span>
+                    <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                   </button>
+
+                  <div className="pt-2 flex items-center justify-center gap-1.5 text-[11px] text-gray-400">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>Portal seguro para colaboradores y jurado autorizado</span>
+                  </div>
                 </form>
                 )}
               </div>
