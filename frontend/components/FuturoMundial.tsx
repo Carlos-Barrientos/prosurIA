@@ -458,23 +458,13 @@ export default function FuturoMundial({ setView }: FuturoMundialProps) {
         {/* ============================================================ */}
         {(activeSection === 'all' || activeSection === 'ia-2026') && (
           <section className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-red-50 border border-red-100 text-[#CC2027] text-xs font-bold uppercase tracking-wider mb-2">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Pulso Tecnológico · Último Trimestre 2026</span>
-                </div>
-                <h2 className="text-2xl sm:text-3xl font-extrabold text-[#111827] tracking-tight">
-                  Novedades de Inteligencia Artificial (Oct–Dic 2026)
-                </h2>
-                <p className="text-sm text-gray-500 mt-1">
-                  Estratificación de modelos frontera, retiro de arquitecturas heredadas y el giro hacia la eficiencia por tarea completada
-                </p>
-              </div>
-              <div className="px-4 py-2 rounded-xl bg-[#111827] text-white text-xs font-mono flex items-center gap-2 shadow-xs">
-                <Activity className="w-4 h-4 text-[#CC2027]" />
-                <span>Agente = Modelo + Harness</span>
-              </div>
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#111827] tracking-tight">
+                Novedades de Inteligencia Artificial (Oct–Dic 2026)
+              </h2>
+              <p className="text-sm text-gray-500 mt-1">
+                Estratificación de modelos frontera, retiro de arquitecturas heredadas y el giro hacia la eficiencia por tarea completada
+              </p>
             </div>
 
             {/* Banner de Cambio de Paradigma */}
