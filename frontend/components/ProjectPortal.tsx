@@ -2772,16 +2772,15 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
       
       <header className="bg-white border-b border-gray-200 sticky top-0 z-50 shadow-xs">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-20 flex items-center justify-between">
-          <div className="flex items-center gap-3 sm:gap-5">
-            <button 
+          <div className="flex items-center gap-3 sm:gap-4">
+            <button
+              type="button"
               onClick={onBack}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-gray-50 hover:bg-gray-100 text-gray-700 hover:text-[#CC2027] border border-gray-200 text-xs font-semibold transition-colors cursor-pointer"
+              title="Volver al inicio"
+              className="flex items-center cursor-pointer hover:opacity-80 transition-opacity"
             >
-              <ArrowLeft className="w-3.5 h-3.5" /> 
-              <span>Volver al Inicio</span>
+              <img src="/logoprosur.png" alt="Grupo PROSUR" className="h-9 sm:h-10 w-auto object-contain" />
             </button>
-            <div className="h-6 w-[1px] bg-gray-200 hidden sm:block"></div>
-            <img src="/logoprosur.png" alt="Grupo PROSUR" className="h-8 sm:h-9 w-auto object-contain" />
             <div className="hidden md:block border-l border-gray-200 pl-4">
               <span className="text-sm font-bold text-[#111827] tracking-tight block leading-tight">
                 Portal de Registro y Seguimiento
@@ -4799,17 +4798,14 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
           </div>
         );
       })() : (
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-10 space-y-8">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-6 space-y-5">
 
           {currentUser.role === 'admin' && (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-gray-900 text-white">
-              <div className="text-xs font-medium">
-                Estás revisando una ficha como <strong>Administrador</strong> ({currentUser.name}).
-              </div>
+            <div>
               <button
                 type="button"
                 onClick={() => setAdminViewingProject(false)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-gray-900 text-xs font-bold hover:bg-gray-100 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-gray-50 text-gray-700 hover:text-[#CC2027] border border-gray-200 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" /> Volver al panel
               </button>
