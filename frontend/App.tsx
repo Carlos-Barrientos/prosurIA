@@ -855,21 +855,34 @@ function ChristmasSnow() {
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
 
+    const binSize = 6;
+    const maxPile = 18;
+    const createPile = (w: number) => {
+      const len = Math.ceil(w / binSize) + 2;
+      const arr = new Float32Array(len);
+      for (let i = 0; i < len; i++) {
+        arr[i] = 2.5 + Math.sin(i * 0.25) * 1.1 + Math.cos(i * 0.11) * 0.7;
+      }
+      return arr;
+    };
+    let snowPile = createPile(width);
+
     const handleResize = () => {
       if (!canvas) return;
       width = canvas.width = window.innerWidth;
       height = canvas.height = window.innerHeight;
+      snowPile = createPile(width);
     };
     window.addEventListener('resize', handleResize);
 
-    const count = Math.min(55, Math.max(24, Math.floor(width / 28)));
+    const count = Math.min(60, Math.max(26, Math.floor(width / 26)));
     const flakes = Array.from({ length: count }, () => ({
       x: Math.random() * width,
       y: Math.random() * height,
       r: Math.random() * 2.2 + 1.0,
       speedY: Math.random() * 0.65 + 0.3,
       speedX: (Math.random() - 0.5) * 0.35,
-      opacity: Math.random() * 0.42 + 0.18,
+      opacity: Math.random() * 0.42 + 0.22,
       driftPhase: Math.random() * Math.PI * 2,
     }));
 
@@ -880,12 +893,25 @@ function ChristmasSnow() {
         f.y += f.speedY;
         f.x += f.speedX + Math.sin(f.driftPhase) * 0.22;
 
-        if (f.y > height + 8) {
+        if (f.x > width + 8) f.x = -8;
+        if (f.x < -8) f.x = width + 8;
+
+        const bin = Math.max(0, Math.min(snowPile.length - 1, Math.floor(f.x / binSize)));
+        const groundY = height - snowPile[bin];
+
+        if (f.y + f.r >= groundY) {
+          // Depositar nieve suavemente en los bins vecinos
+          const amount = f.r * 0.22;
+          for (let offset = -2; offset <= 2; offset++) {
+            const idx = bin + offset;
+            if (idx >= 0 && idx < snowPile.length) {
+              const weight = offset === 0 ? 1 : offset === -1 || offset === 1 ? 0.6 : 0.25;
+              snowPile[idx] = Math.min(maxPile, snowPile[idx] + amount * weight);
+            }
+          }
           f.y = -8;
           f.x = Math.random() * width;
         }
-        if (f.x > width + 8) f.x = -8;
-        if (f.x < -8) f.x = width + 8;
 
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
@@ -895,6 +921,38 @@ function ChristmasSnow() {
         ctx.lineWidth = 0.5;
         ctx.stroke();
       }
+
+      // Suavizado ligero del manto acumulado para mantener ondas naturales
+      for (let i = 1; i < snowPile.length - 1; i++) {
+        snowPile[i] = snowPile[i] * 0.92 + (snowPile[i - 1] + snowPile[i + 1]) * 0.04;
+      }
+
+      // Dibujar manto de nieve acumulado al borde inferior
+      ctx.beginPath();
+      ctx.moveTo(0, height);
+      ctx.lineTo(0, height - snowPile[0]);
+      for (let i = 0; i < snowPile.length - 1; i++) {
+        const x1 = i * binSize;
+        const y1 = height - snowPile[i];
+        const x2 = (i + 1) * binSize;
+        const y2 = height - snowPile[i + 1];
+        const midX = (x1 + x2) * 0.5;
+        const midY = (y1 + y2) * 0.5;
+        ctx.quadraticCurveTo(x1, y1, midX, midY);
+      }
+      ctx.lineTo(width, height - snowPile[snowPile.length - 1]);
+      ctx.lineTo(width, height);
+      ctx.closePath();
+
+      const grad = ctx.createLinearGradient(0, height - maxPile, 0, height);
+      grad.addColorStop(0, 'rgba(248, 250, 252, 0.94)');
+      grad.addColorStop(1, 'rgba(226, 232, 240, 0.90)');
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
       animationFrameId = requestAnimationFrame(render);
     };
 
