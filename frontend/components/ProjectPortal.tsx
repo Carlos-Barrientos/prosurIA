@@ -42,7 +42,10 @@ import {
   BellRing,
   Send,
   MessageCircle,
-  CalendarClock
+  CalendarClock,
+  Image as ImageIcon,
+  Paperclip,
+  Download
 } from 'lucide-react';
 
 const GithubIcon = ({ className = "w-4 h-4" }: { className?: string }) => (
@@ -115,6 +118,19 @@ export interface Milestone {
   completed: boolean;
 }
 
+export interface EvidenceItem {
+  id: string;
+  type: 'image' | 'file';
+  name: string;
+  url: string;
+  storagePath?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  comment: string;
+  uploadedBy: string;
+  uploadedAt: string;
+}
+
 export interface ProjectData {
   id: string;
   userId: string;
@@ -131,6 +147,7 @@ export interface ProjectData {
   githubUrl: string;
   youtubeUrl: string;
   imageUrls: string[];
+  evidences?: EvidenceItem[];
   members: TeamMember[];
   milestones: Milestone[];
   demoStatus: 'pending' | 'scheduled' | 'approved' | 'adjustments';
@@ -217,6 +234,7 @@ export const createEmptyProject = (userId: string = 'local-user', categoryId: st
   githubUrl: '',
   youtubeUrl: '',
   imageUrls: [],
+  evidences: [],
   members: [],
   milestones: [
     { id: 'm1', title: 'Fase 1: Convocatoria y Registro', date: 'Lunes 7 de Septiembre 2026', description: 'Registro del problema operativo, equipo de trabajo y alcance del proyecto.', completed: false },
@@ -310,6 +328,7 @@ export const sanitizeProject = (p: any): ProjectData => {
     demoMeetingLink: resolvedDemoMeetingLink,
     demoNotes: resolvedDemoNotes,
     demoReminderSent: resolvedDemoReminderSent,
+    evidences: Array.isArray(p.evidences) ? p.evidences : [],
     juryScores: p.juryScores || p.complianceChecks?._juryScores || p.compliance_checks?._juryScores || undefined,
     juryTotal: typeof p.juryTotal === 'number' ? p.juryTotal : (typeof p.complianceChecks?._juryTotal === 'number' ? p.complianceChecks._juryTotal : (typeof p.compliance_checks?._juryTotal === 'number' ? p.compliance_checks._juryTotal : undefined)),
     juryComment: p.juryComment || p.complianceChecks?._juryComment || p.compliance_checks?._juryComment || '',
@@ -489,7 +508,13 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
   const [isCreatingProject, setIsCreatingProject] = useState<boolean>(false);
   const [copiedEmail, setCopiedEmail] = useState<boolean>(false);
 
-  const [activeTab, setActiveTab] = useState<'project' | 'team' | 'checklists' | 'milestones' | 'demo'>('project');
+  const [activeTab, setActiveTab] = useState<'project' | 'team' | 'checklists' | 'milestones' | 'demo' | 'evidences'>('project');
+  const [evidenceCommentInput, setEvidenceCommentInput] = useState<string>('');
+  const [isUploadingEvidence, setIsUploadingEvidence] = useState<boolean>(false);
+  const [evidenceError, setEvidenceError] = useState<string | null>(null);
+  const [previewEvidence, setPreviewEvidence] = useState<EvidenceItem | null>(null);
+  const [editingEvidenceId, setEditingEvidenceId] = useState<string | null>(null);
+  const [editingEvidenceComment, setEditingEvidenceComment] = useState<string>('');
   const [project, setProject] = useState<ProjectData>(() => {
     const saved = localStorage.getItem('prosur_current_project');
     if (saved) {
@@ -653,6 +678,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
               demoReminderSent: Boolean(p.compliance_checks?._demoReminderSent),
               complianceChecks: p.compliance_checks,
               securityChecks: p.security_checks,
+              evidences: Array.isArray(p.evidences) ? p.evidences : [],
               createdAt: p.created_at,
               updatedAt: p.updated_at
             });
@@ -1007,6 +1033,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
           _demoReminderSent: Boolean(projectToSave.demoReminderSent)
         },
         security_checks: projectToSave.securityChecks,
+        evidences: projectToSave.evidences || [],
         updated_at: projectToSave.updatedAt
       });
 
@@ -2668,6 +2695,102 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
     setHasUnsavedChanges(true);
     setNewMilestoneTitle('');
     setNewMilestoneDesc('');
+  };
+
+  const persistEvidences = async (nextEvidences: EvidenceItem[]) => {
+    const nowIso = new Date().toISOString();
+    const updatedProject = sanitizeProject({
+      ...project,
+      evidences: nextEvidences,
+      updatedAt: nowIso
+    });
+    setProject(updatedProject);
+    localStorage.setItem('prosur_current_project', JSON.stringify(updatedProject));
+    setAllProjects(prev => {
+      const updated = prev.map(p => (p.id === updatedProject.id ? updatedProject : p));
+      localStorage.setItem('prosur_all_projects_db', JSON.stringify(updated));
+      return updated;
+    });
+    try {
+      await supabase
+        .from('projects')
+        .update({ evidences: nextEvidences, updated_at: nowIso })
+        .eq('id', updatedProject.id);
+    } catch (err) {
+      console.error('Error syncing evidences to Supabase:', err);
+    }
+  };
+
+  const handleUploadEvidences = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setEvidenceError(null);
+    setIsUploadingEvidence(true);
+    try {
+      const uploadedItems: EvidenceItem[] = [];
+      const uploaderName = (currentUser?.name || currentUser?.email || 'Participante').replace(/\s*\(.*?\)/g, '').trim();
+      const baseComment = evidenceCommentInput.trim();
+
+      for (const file of Array.from(files)) {
+        if (file.size > 20 * 1024 * 1024) {
+          setEvidenceError(`"${file.name}" supera el límite de 20 MB por archivo.`);
+          continue;
+        }
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const storagePath = `${project.id}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${safeName}`;
+        const { error: upErr } = await supabase.storage
+          .from('project-evidences')
+          .upload(storagePath, file, { contentType: file.type || 'application/octet-stream', upsert: false });
+
+        if (upErr) {
+          setEvidenceError(`No se pudo subir "${file.name}": ${upErr.message}`);
+          continue;
+        }
+
+        const { data: pubData } = supabase.storage.from('project-evidences').getPublicUrl(storagePath);
+        const isImg = file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|svg)$/i.test(file.name);
+        uploadedItems.push({
+          id: `ev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          type: isImg ? 'image' : 'file',
+          name: file.name,
+          url: pubData.publicUrl,
+          storagePath,
+          mimeType: file.type || 'application/octet-stream',
+          sizeBytes: file.size,
+          comment: baseComment,
+          uploadedBy: uploaderName,
+          uploadedAt: new Date().toISOString()
+        });
+      }
+
+      if (uploadedItems.length > 0) {
+        const nextList = [...uploadedItems, ...(project.evidences || [])];
+        await persistEvidences(nextList);
+        setEvidenceCommentInput('');
+      }
+    } finally {
+      setIsUploadingEvidence(false);
+    }
+  };
+
+  const handleDeleteEvidence = async (ev: EvidenceItem) => {
+    const nextList = (project.evidences || []).filter(item => item.id !== ev.id);
+    await persistEvidences(nextList);
+    if (ev.storagePath) {
+      try {
+        await supabase.storage.from('project-evidences').remove([ev.storagePath]);
+      } catch (err) {
+        console.error('Error deleting file from storage:', err);
+      }
+    }
+  };
+
+  const handleSaveEvidenceComment = async (evId: string) => {
+    const nextList = (project.evidences || []).map(item =>
+      item.id === evId ? { ...item, comment: editingEvidenceComment.trim() } : item
+    );
+    await persistEvidences(nextList);
+    setEditingEvidenceId(null);
+    setEditingEvidenceComment('');
   };
 
   const openProjectSheet = (targetProj: ProjectData) => {
@@ -4981,7 +5104,8 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
               { id: 'team', label: `2. Integrantes (${(project?.members || []).length})`, icon: Users },
               { id: 'checklists', label: '3. Checklists de Calidad', icon: ShieldCheck },
               { id: 'milestones', label: '4. Avances & Bitácora', icon: Clock },
-              { id: 'demo', label: '5. Demo de Validación', icon: Video }
+              { id: 'evidences', label: `5. Evidencias (${(project?.evidences || []).length})`, icon: ImageIcon },
+              { id: 'demo', label: '6. Demo de Validación', icon: Video }
             ].map(tab => (
               <button
                 key={tab.id}
@@ -5668,6 +5792,334 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
               </div>
             </div>
           )}
+
+          {activeTab === 'evidences' && (() => {
+            const allEvidences = project.evidences || [];
+            const imageEvidences = allEvidences.filter(e => e.type === 'image');
+            const fileEvidences = allEvidences.filter(e => e.type !== 'image');
+            const formatSize = (bytes?: number) => {
+              if (!bytes) return '';
+              if (bytes < 1024) return `${bytes} B`;
+              if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+              return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+            };
+
+            return (
+              <div className="space-y-8">
+                {/* Tarjeta de carga de evidencias (imágenes, archivos y comentarios) */}
+                <div className="bg-white p-6 sm:p-8 rounded-2xl border border-gray-200 shadow-xs space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100">
+                    <div>
+                      <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+                        <ImageIcon className="w-5 h-5 text-[#CC2027]" />
+                        <span>Evidencias, Capturas y Archivos</span>
+                      </h2>
+                      <p className="text-xs text-gray-500 mt-1">
+                        Sube capturas de pantalla, fotografías del sistema en operación, PDFs, hojas de cálculo o documentos de respaldo y añade comentarios explicativos.
+                      </p>
+                    </div>
+                    <span className="text-xs font-semibold text-gray-600 bg-gray-100 px-3 py-1.5 rounded-lg shrink-0">
+                      {allEvidences.length} {allEvidences.length === 1 ? 'evidencia' : 'evidencias'}
+                    </span>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-2">
+                      Comentario o descripción de la evidencia (opcional)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={evidenceCommentInput}
+                      onChange={(e) => setEvidenceCommentInput(e.target.value)}
+                      placeholder="Ej: Captura del dashboard en producción mostrando reducción del 45% en tiempos de captura..."
+                      className="w-full px-4 py-3 rounded-xl bg-gray-50 border border-gray-200 text-xs sm:text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:bg-white focus:border-[#CC2027] transition-all resize-none"
+                    />
+                  </div>
+
+                  <label
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      handleUploadEvidences(e.dataTransfer.files);
+                    }}
+                    className={`flex flex-col items-center justify-center border-2 border-dashed rounded-2xl p-8 text-center transition-all cursor-pointer ${
+                      isUploadingEvidence
+                        ? 'border-red-300 bg-red-50/40'
+                        : 'border-gray-300 hover:border-[#CC2027] bg-gray-50/60 hover:bg-red-50/20'
+                    }`}
+                  >
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.txt,.zip"
+                      className="hidden"
+                      disabled={isUploadingEvidence}
+                      onChange={(e) => {
+                        handleUploadEvidences(e.target.files);
+                        e.target.value = '';
+                      }}
+                    />
+                    <div className="w-12 h-12 rounded-2xl bg-red-50 border border-red-100 text-[#CC2027] flex items-center justify-center mb-3">
+                      <Upload className={`w-6 h-6 ${isUploadingEvidence ? 'animate-bounce' : ''}`} />
+                    </div>
+                    <p className="text-sm font-bold text-gray-900">
+                      {isUploadingEvidence ? 'Subiendo evidencias a la nube...' : 'Haz clic aquí o arrastra imágenes y archivos'}
+                    </p>
+                    <p className="text-xs text-gray-500 mt-1">
+                      PNG, JPG, WEBP, PDF, Excel, Word, PowerPoint o ZIP · Máximo 20 MB por archivo (se guardan automáticamente)
+                    </p>
+                  </label>
+
+                  {evidenceError && (
+                    <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 flex items-center justify-between gap-3">
+                      <span>{evidenceError}</span>
+                      <button type="button" onClick={() => setEvidenceError(null)} className="text-red-500 hover:text-red-700 cursor-pointer">
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Galería de Imágenes */}
+                <div className="bg-white p-6 sm:p-8 rounded-2xl border border-gray-200 shadow-xs space-y-5">
+                  <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+                    <h3 className="text-sm font-bold uppercase tracking-wider text-gray-900 flex items-center gap-2">
+                      <ImageIcon className="w-4 h-4 text-[#CC2027]" />
+                      <span>Galería de Imágenes y Capturas ({imageEvidences.length})</span>
+                    </h3>
+                  </div>
+
+                  {imageEvidences.length === 0 ? (
+                    <div className="py-10 text-center text-xs text-gray-400">
+                      Aún no has subido imágenes de evidencia para este proyecto.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                      {imageEvidences.map((ev) => (
+                        <div key={ev.id} className="rounded-xl border border-gray-200 bg-gray-50/50 overflow-hidden flex flex-col justify-between group">
+                          <div>
+                            <div
+                              onClick={() => setPreviewEvidence(ev)}
+                              className="relative h-48 bg-gray-100 overflow-hidden cursor-pointer"
+                            >
+                              <img src={ev.url} alt={ev.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
+                                <span className="opacity-0 group-hover:opacity-100 transition-opacity px-3 py-1.5 rounded-lg bg-white/95 text-gray-900 text-xs font-bold shadow-sm flex items-center gap-1.5">
+                                  <Eye className="w-3.5 h-3.5" /> Ver imagen
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="p-4 space-y-2.5">
+                              <div className="flex items-start justify-between gap-2">
+                                <span className="text-xs font-bold text-gray-900 truncate" title={ev.name}>{ev.name}</span>
+                                <span className="text-[10px] text-gray-400 shrink-0">{formatSize(ev.sizeBytes)}</span>
+                              </div>
+
+                              {editingEvidenceId === ev.id ? (
+                                <div className="space-y-2">
+                                  <textarea
+                                    rows={2}
+                                    value={editingEvidenceComment}
+                                    onChange={(e) => setEditingEvidenceComment(e.target.value)}
+                                    className="w-full p-2 rounded-lg border border-gray-300 text-xs bg-white focus:outline-none focus:border-[#CC2027]"
+                                    placeholder="Escribe un comentario..."
+                                  />
+                                  <div className="flex justify-end gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingEvidenceId(null)}
+                                      className="px-2.5 py-1 rounded-md bg-gray-200 text-gray-700 text-[11px] font-semibold cursor-pointer"
+                                    >
+                                      Cancelar
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSaveEvidenceComment(ev.id)}
+                                      className="px-2.5 py-1 rounded-md bg-[#CC2027] text-white text-[11px] font-semibold cursor-pointer"
+                                    >
+                                      Guardar
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <p className="text-xs text-gray-600 leading-relaxed">
+                                  {ev.comment || <span className="italic text-gray-400">Sin comentario</span>}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="px-4 py-2.5 border-t border-gray-200/80 bg-white flex items-center justify-between text-[11px] text-gray-500">
+                            <span className="truncate max-w-[140px]">{ev.uploadedBy}</span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingEvidenceId(ev.id);
+                                  setEditingEvidenceComment(ev.comment || '');
+                                }}
+                                className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-gray-900 cursor-pointer"
+                                title="Editar comentario"
+                              >
+                                <Edit className="w-3.5 h-3.5" />
+                              </button>
+                              <a
+                                href={ev.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500 hover:text-gray-900"
+                                title="Abrir en pestaña nueva"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteEvidence(ev)}
+                                className="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-600 cursor-pointer"
+                                title="Eliminar evidencia"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Archivos y Documentos Adjuntos */}
+                <div className="bg-white p-6 sm:p-8 rounded-2xl border border-gray-200 shadow-xs space-y-5">
+                  <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+                    <h3 className="text-sm font-bold uppercase tracking-wider text-gray-900 flex items-center gap-2">
+                      <Paperclip className="w-4 h-4 text-[#CC2027]" />
+                      <span>Archivos y Documentos Adjuntos ({fileEvidences.length})</span>
+                    </h3>
+                  </div>
+
+                  {fileEvidences.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-gray-400">
+                      Aún no has subido documentos o archivos de respaldo.
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {fileEvidences.map((ev) => (
+                        <div key={ev.id} className="p-4 rounded-xl border border-gray-200 bg-gray-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                          <div className="flex items-start gap-3 min-w-0 flex-1">
+                            <div className="w-10 h-10 rounded-xl bg-red-50 border border-red-100 text-[#CC2027] flex items-center justify-center shrink-0">
+                              <FileText className="w-5 h-5" />
+                            </div>
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-xs sm:text-sm font-bold text-gray-900 truncate">{ev.name}</span>
+                                <span className="text-[11px] text-gray-500">{formatSize(ev.sizeBytes)}</span>
+                              </div>
+                              {editingEvidenceId === ev.id ? (
+                                <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                                  <input
+                                    type="text"
+                                    value={editingEvidenceComment}
+                                    onChange={(e) => setEditingEvidenceComment(e.target.value)}
+                                    className="flex-1 px-3 py-1.5 rounded-lg border border-gray-300 text-xs bg-white focus:outline-none focus:border-[#CC2027]"
+                                    placeholder="Comentario del archivo..."
+                                  />
+                                  <div className="flex gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingEvidenceId(null)}
+                                      className="px-2.5 py-1 rounded-lg bg-gray-200 text-gray-700 text-xs font-semibold cursor-pointer"
+                                    >
+                                      Cancelar
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSaveEvidenceComment(ev.id)}
+                                      className="px-2.5 py-1 rounded-lg bg-[#CC2027] text-white text-xs font-semibold cursor-pointer"
+                                    >
+                                      Guardar
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <p className="text-xs text-gray-600">
+                                  {ev.comment || <span className="italic text-gray-400">Sin comentario</span>}
+                                </p>
+                              )}
+                              <div className="text-[11px] text-gray-400">
+                                Subido por {ev.uploadedBy} · {new Date(ev.uploadedAt).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingEvidenceId(ev.id);
+                                setEditingEvidenceComment(ev.comment || '');
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 text-xs font-semibold text-gray-700 cursor-pointer flex items-center gap-1"
+                            >
+                              <Edit className="w-3.5 h-3.5" /> Comentar
+                            </button>
+                            <a
+                              href={ev.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-black text-white text-xs font-semibold flex items-center gap-1.5"
+                            >
+                              <Download className="w-3.5 h-3.5" /> Descargar
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteEvidence(ev)}
+                              className="p-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 cursor-pointer"
+                              title="Eliminar archivo"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Lightbox de vista previa de imagen */}
+                {previewEvidence && (
+                  <div
+                    className="fixed inset-0 z-[80] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+                    onClick={() => setPreviewEvidence(null)}
+                  >
+                    <div
+                      className="bg-white rounded-2xl max-w-4xl w-full overflow-hidden shadow-2xl"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between gap-4">
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-gray-900 truncate">{previewEvidence.name}</div>
+                          {previewEvidence.comment && (
+                            <div className="text-xs text-gray-500 truncate">{previewEvidence.comment}</div>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewEvidence(null)}
+                          className="p-1.5 rounded-lg text-gray-400 hover:text-gray-800 hover:bg-gray-100 cursor-pointer"
+                        >
+                          <X className="w-5 h-5" />
+                        </button>
+                      </div>
+                      <div className="bg-gray-950 flex items-center justify-center max-h-[75vh] overflow-auto">
+                        <img src={previewEvidence.url} alt={previewEvidence.name} className="max-h-[75vh] w-auto object-contain" />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {activeTab === 'demo' && (
             <div className="bg-white p-6 sm:p-8 rounded-2xl border border-gray-200 shadow-xs space-y-8">
