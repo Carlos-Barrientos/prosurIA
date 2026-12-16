@@ -29,7 +29,9 @@ import {
   ChevronRight,
   XCircle,
   Activity,
-  GitBranch
+  GitBranch,
+  Video,
+  X
 } from 'lucide-react';
 import Chart from 'chart.js/auto';
 
@@ -193,7 +195,9 @@ export default function FuturoMundial({ setView }: FuturoMundialProps) {
 
   const [activeFilter, setActiveFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [activeSection, setActiveSection] = useState<'all' | 'ia-2026' | 'harness' | 'wef'>('ia-2026');
+  const [activeSection, setActiveSection] = useState<'all' | 'ia-2026' | 'harness' | 'wef' | 'videos'>('ia-2026');
+  const [videoCategory, setVideoCategory] = useState<'all' | 'harness' | 'mcp' | 'wef'>('all');
+  const [activeVideo, setActiveVideo] = useState<{ id: string; title: string; source: string; desc: string } | null>(null);
   const [selectedLayer, setSelectedLayer] = useState<number>(0);
   const [selectedHookEvent, setSelectedHookEvent] = useState<string>('PreToolUse');
   const [hookSimScenario, setHookSimScenario] = useState<'safe' | 'blocked' | 'test-fail'>('blocked');
@@ -435,7 +439,8 @@ export default function FuturoMundial({ setView }: FuturoMundialProps) {
               {[
                 { id: 'ia-2026', label: 'Radar IA Q4 2026' },
                 { id: 'harness', label: 'Harness → Hooks' },
-                { id: 'wef', label: 'Empleo WEF 2030' }
+                { id: 'wef', label: 'Empleo WEF 2030' },
+                { id: 'videos', label: 'Videos' }
               ].map((tab) => (
                 <button
                   key={tab.id}
@@ -1627,7 +1632,187 @@ export default function FuturoMundial({ setView }: FuturoMundialProps) {
         </div>
         )}
 
+        {/* ============================================================ */}
+        {/* SECCIÓN D: VIDEOTECA ESTRATÉGICA (HARNESS, HOOKS, MCP Y WEF) */}
+        {/* ============================================================ */}
+        {(activeSection === 'all' || activeSection === 'videos') && (() => {
+          const VIDEOS_CATALOG = [
+            {
+              id: '2dx5CPPRsM4',
+              cat: 'harness' as const,
+              badge: 'Harness & Agentes',
+              title: 'Harness Engineering Masterclass (Claude Code)',
+              source: 'Arquitectura Agéntica · YouTube',
+              desc: 'Cómo el entorno alrededor del LLM (bucle agéntico, archivos de contexto, sandboxes, subagentes y evaluaciones) define el desempeño real en producción.'
+            },
+            {
+              id: 'WwD3ANglHeE',
+              cat: 'harness' as const,
+              badge: 'Hooks Deterministas',
+              title: 'Claude Code Hooks Explained | Agentic Engineering',
+              source: 'Ingeniería de Guardrails · YouTube',
+              desc: 'Uso práctico de PreToolUse, PostToolUse y Stop hooks para bloquear comandos riesgosos, ejecutar linters automáticos y validar pruebas.'
+            },
+            {
+              id: 'uhJJgc-0iTQ',
+              cat: 'mcp' as const,
+              badge: 'Patrones Multi-Agente',
+              title: 'Building More Effective AI Agents (Anthropic)',
+              source: 'Anthropic · YouTube',
+              desc: 'El equipo de Anthropic explica patrones efectivos para sistemas multiagente, Skills reutilizables e integración segura con servidores MCP.'
+            },
+            {
+              id: 'kQmXtrmQ5Zg',
+              cat: 'mcp' as const,
+              badge: 'Taller MCP',
+              title: 'Building Agents with Model Context Protocol (MCP)',
+              source: 'Mahesh Murag (Anthropic) · YouTube',
+              desc: 'Taller completo sobre la filosofía de MCP, descubrimiento dinámico de herramientas y conexión estandarizada con datos corporativos.'
+            },
+            {
+              id: 'v3Fr2JR47KA',
+              cat: 'mcp' as const,
+              badge: 'Ecosistema MCP',
+              title: 'The Future of MCP — David Soria Parra',
+              source: 'Anthropic · YouTube',
+              desc: 'Visión técnica sobre la evolución del protocolo MCP, escalamiento empresarial y estándares de conectividad para agentes.'
+            },
+            {
+              id: 'OcaoBKZVxeY',
+              cat: 'wef' as const,
+              badge: 'Futuro del Trabajo',
+              title: 'World in Numbers: Jobs and Tasks (WEF Davos)',
+              source: 'World Economic Forum · YouTube',
+              desc: 'Sesión oficial del Foro Económico Mundial sobre el impacto de la IA, la automatización y la reconversión de habilidades hacia 2030.'
+            }
+          ];
+
+          const visibleVideos = videoCategory === 'all'
+            ? VIDEOS_CATALOG
+            : VIDEOS_CATALOG.filter(v => v.cat === videoCategory);
+
+          return (
+            <section className="space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl sm:text-3xl font-bold text-[#111827] tracking-tight">
+                    Videoteca de Frontera IA y Futuro del Trabajo
+                  </h2>
+                  <p className="text-sm text-gray-500 mt-1">
+                    Charlas técnicas, talleres oficiales de Anthropic sobre MCP/Agentes, Hooks y sesiones del Foro Económico Mundial.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 bg-gray-100 p-1 rounded-xl border border-gray-200 shrink-0">
+                  {[
+                    { id: 'all', label: 'Todos' },
+                    { id: 'harness', label: 'Harness y Hooks' },
+                    { id: 'mcp', label: 'MCP y Agentes' },
+                    { id: 'wef', label: 'WEF Empleo' }
+                  ].map(f => (
+                    <button
+                      key={f.id}
+                      onClick={() => setVideoCategory(f.id as any)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                        videoCategory === f.id
+                          ? 'bg-white text-gray-900 shadow-2xs'
+                          : 'text-gray-600 hover:text-gray-900'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {visibleVideos.map(v => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => setActiveVideo(v)}
+                    className="group text-left rounded-2xl bg-white border border-gray-200 hover:border-[#CC2027] shadow-2xs hover:shadow-md overflow-hidden transition-all flex flex-col justify-between cursor-pointer"
+                  >
+                    <div>
+                      <div className="relative aspect-video bg-gray-900 overflow-hidden">
+                        <img
+                          src={`https://img.youtube.com/vi/${v.id}/hqdefault.jpg`}
+                          alt={v.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                        <div className="absolute inset-0 bg-black/20 group-hover:bg-black/35 transition-colors flex items-center justify-center">
+                          <div className="w-12 h-12 rounded-full bg-[#CC2027] text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                            <Play className="w-5 h-5 fill-current ml-0.5" />
+                          </div>
+                        </div>
+                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-black/75 backdrop-blur-xs text-white text-[11px] font-semibold">
+                          {v.badge}
+                        </span>
+                      </div>
+
+                      <div className="p-5 space-y-2">
+                        <h3 className="text-base font-bold text-gray-900 group-hover:text-[#CC2027] transition-colors leading-snug">
+                          {v.title}
+                        </h3>
+                        <p className="text-xs text-gray-600 leading-relaxed">
+                          {v.desc}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="px-5 py-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500 font-medium">
+                      <span>{v.source}</span>
+                      <span className="text-[#CC2027] font-semibold flex items-center gap-1">
+                        Ver video <ChevronRight className="w-3.5 h-3.5" />
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          );
+        })()}
+
       </main>
+
+      {/* Modal Reproductor de Video */}
+      {activeVideo && (
+        <div
+          className="fixed inset-0 z-[80] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setActiveVideo(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-4xl w-full overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-gray-900 truncate">{activeVideo.title}</h3>
+                <p className="text-xs text-gray-500 truncate">{activeVideo.source}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveVideo(null)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-800 hover:bg-gray-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="aspect-video bg-black">
+              <iframe
+                src={`https://www.youtube.com/embed/${activeVideo.id}?autoplay=1`}
+                title={activeVideo.title}
+                className="w-full h-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
+            <div className="px-5 py-3.5 bg-gray-50 text-xs text-gray-600">
+              {activeVideo.desc}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
