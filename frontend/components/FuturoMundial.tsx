@@ -31,9 +31,13 @@ import {
   Activity,
   GitBranch,
   Video,
-  X
+  X,
+  Plus,
+  Trash2,
+  Link2
 } from 'lucide-react';
 import Chart from 'chart.js/auto';
+import { supabase } from '../supabaseClient';
 
 interface FuturoMundialProps {
   setView: (view: string) => void;
@@ -197,7 +201,159 @@ export default function FuturoMundial({ setView }: FuturoMundialProps) {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeSection, setActiveSection] = useState<'all' | 'ia-2026' | 'harness' | 'wef' | 'videos'>('ia-2026');
   const [videoCategory, setVideoCategory] = useState<'all' | 'news' | 'harness' | 'mcp' | 'wef'>('all');
-  const [activeVideo, setActiveVideo] = useState<{ id: string; title: string; source: string; desc: string } | null>(null);
+  const [activeVideo, setActiveVideo] = useState<{ id: string; youtubeId?: string; title: string; source: string; desc: string } | null>(null);
+  const [isAdminUser, setIsAdminUser] = useState<boolean>(() => {
+    try {
+      const raw = localStorage.getItem('prosur_portal_user');
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      return parsed?.role === 'admin';
+    } catch {
+      return false;
+    }
+  });
+  const [customVideos, setCustomVideos] = useState<Array<{ dbId: string; id: string; cat: 'news' | 'harness' | 'mcp' | 'wef'; badge: string; title: string; source: string; desc: string; isCustom: true }>>(() => {
+    try {
+      const cached = localStorage.getItem('prosur_futuro_custom_videos');
+      return cached ? JSON.parse(cached) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [showAddVideoModal, setShowAddVideoModal] = useState<boolean>(false);
+  const [newVideoUrl, setNewVideoUrl] = useState<string>('');
+  const [newVideoTitle, setNewVideoTitle] = useState<string>('');
+  const [newVideoCat, setNewVideoCat] = useState<'news' | 'harness' | 'mcp' | 'wef'>('news');
+  const [newVideoDesc, setNewVideoDesc] = useState<string>('');
+  const [videoFormError, setVideoFormError] = useState<string | null>(null);
+  const [isSavingVideo, setIsSavingVideo] = useState<boolean>(false);
+
+  const extractYouTubeId = (url: string): string | null => {
+    if (!url) return null;
+    const regExp = /^.*(youtu\.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=|shorts\/|live\/)([^#\&\?]{11}).*/;
+    const match = url.trim().match(regExp);
+    if (match && match[2]) return match[2];
+    if (/^[a-zA-Z0-9_-]{11}$/.test(url.trim())) return url.trim();
+    return null;
+  };
+
+  useEffect(() => {
+    const syncAdmin = () => {
+      try {
+        const raw = localStorage.getItem('prosur_portal_user');
+        setIsAdminUser(raw ? JSON.parse(raw)?.role === 'admin' : false);
+      } catch {
+        setIsAdminUser(false);
+      }
+    };
+    window.addEventListener('storage', syncAdmin);
+    window.addEventListener('prosur-auth-changed', syncAdmin);
+    window.addEventListener('prosur:user-updated', syncAdmin);
+
+    (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('curated_videos')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (!error && Array.isArray(data)) {
+          const mapped = data.map((row: any) => ({
+            dbId: row.id,
+            id: row.youtube_id,
+            cat: (['news', 'harness', 'mcp', 'wef'].includes(row.category) ? row.category : 'news') as 'news' | 'harness' | 'mcp' | 'wef',
+            badge: row.badge || 'Video IA',
+            title: row.title,
+            source: row.source || 'YouTube · Grupo Prosur',
+            desc: row.description || '',
+            isCustom: true as const
+          }));
+          setCustomVideos(mapped);
+          localStorage.setItem('prosur_futuro_custom_videos', JSON.stringify(mapped));
+        }
+      } catch (err) {
+        console.error('Error loading curated_videos:', err);
+      }
+    })();
+
+    return () => {
+      window.removeEventListener('storage', syncAdmin);
+      window.removeEventListener('prosur-auth-changed', syncAdmin);
+      window.removeEventListener('prosur:user-updated', syncAdmin);
+    };
+  }, []);
+
+  const handleAddCustomVideo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setVideoFormError(null);
+    const ytId = extractYouTubeId(newVideoUrl);
+    if (!ytId) {
+      setVideoFormError('Pega un enlace válido de YouTube (ej. https://www.youtube.com/watch?v=... o https://youtu.be/...).');
+      return;
+    }
+    const cleanTitle = newVideoTitle.trim();
+    if (!cleanTitle) {
+      setVideoFormError('Escribe un título para el video.');
+      return;
+    }
+
+    const badgeMap: Record<'news' | 'harness' | 'mcp' | 'wef', string> = {
+      news: 'Noticias IA',
+      harness: 'Harness y Hooks',
+      mcp: 'MCP y Agentes',
+      wef: 'WEF Empleo'
+    };
+
+    const dbId = `vid-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const newItem = {
+      dbId,
+      id: ytId,
+      cat: newVideoCat,
+      badge: badgeMap[newVideoCat],
+      title: cleanTitle,
+      source: 'YouTube · Agregado por Admin',
+      desc: newVideoDesc.trim() || 'Video recomendado por la Gerencia de Mejora Continua.',
+      isCustom: true as const
+    };
+
+    setIsSavingVideo(true);
+    try {
+      const { error } = await supabase.from('curated_videos').insert({
+        id: dbId,
+        youtube_id: ytId,
+        title: newItem.title,
+        category: newItem.cat,
+        badge: newItem.badge,
+        source: newItem.source,
+        description: newItem.desc
+      });
+      if (error) {
+        setVideoFormError(`No se pudo guardar en Supabase: ${error.message}`);
+        return;
+      }
+      const nextList = [newItem, ...customVideos];
+      setCustomVideos(nextList);
+      localStorage.setItem('prosur_futuro_custom_videos', JSON.stringify(nextList));
+      setNewVideoUrl('');
+      setNewVideoTitle('');
+      setNewVideoDesc('');
+      setNewVideoCat('news');
+      setShowAddVideoModal(false);
+    } finally {
+      setIsSavingVideo(false);
+    }
+  };
+
+  const handleDeleteCustomVideo = async (dbId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const nextList = customVideos.filter(v => v.dbId !== dbId);
+    setCustomVideos(nextList);
+    localStorage.setItem('prosur_futuro_custom_videos', JSON.stringify(nextList));
+    try {
+      await supabase.from('curated_videos').delete().eq('id', dbId);
+    } catch (err) {
+      console.error('Error deleting curated video:', err);
+    }
+  };
   const [selectedLayer, setSelectedLayer] = useState<number>(0);
   const [selectedHookEvent, setSelectedHookEvent] = useState<string>('PreToolUse');
   const [hookSimScenario, setHookSimScenario] = useState<'safe' | 'blocked' | 'test-fail'>('blocked');
@@ -1727,13 +1883,14 @@ export default function FuturoMundial({ setView }: FuturoMundialProps) {
             }
           ];
 
+          const ALL_VIDEOS = [...customVideos, ...VIDEOS_CATALOG];
           const visibleVideos = videoCategory === 'all'
-            ? VIDEOS_CATALOG
-            : VIDEOS_CATALOG.filter(v => v.cat === videoCategory);
+            ? ALL_VIDEOS
+            : ALL_VIDEOS.filter(v => v.cat === videoCategory);
 
           return (
             <section className="space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-2xl sm:text-3xl font-bold text-[#111827] tracking-tight">
                     Videoteca de Frontera IA y Futuro del Trabajo
@@ -1743,34 +1900,46 @@ export default function FuturoMundial({ setView }: FuturoMundialProps) {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5 bg-gray-100 p-1 rounded-xl border border-gray-200 shrink-0">
-                  {[
-                    { id: 'all', label: 'Todos' },
-                    { id: 'news', label: 'Noticias y Divulgación IA' },
-                    { id: 'harness', label: 'Harness y Hooks' },
-                    { id: 'mcp', label: 'MCP y Agentes' },
-                    { id: 'wef', label: 'WEF Empleo' }
-                  ].map(f => (
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <div className="flex flex-wrap gap-1.5 bg-gray-100 p-1 rounded-xl border border-gray-200">
+                    {[
+                      { id: 'all', label: 'Todos' },
+                      { id: 'news', label: 'Noticias y Divulgación IA' },
+                      { id: 'harness', label: 'Harness y Hooks' },
+                      { id: 'mcp', label: 'MCP y Agentes' },
+                      { id: 'wef', label: 'WEF Empleo' }
+                    ].map(f => (
+                      <button
+                        key={f.id}
+                        onClick={() => setVideoCategory(f.id as any)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                          videoCategory === f.id
+                            ? 'bg-white text-gray-900 shadow-2xs'
+                            : 'text-gray-600 hover:text-gray-900'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {isAdminUser && (
                     <button
-                      key={f.id}
-                      onClick={() => setVideoCategory(f.id as any)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                        videoCategory === f.id
-                          ? 'bg-white text-gray-900 shadow-2xs'
-                          : 'text-gray-600 hover:text-gray-900'
-                      }`}
+                      type="button"
+                      onClick={() => { setVideoFormError(null); setShowAddVideoModal(true); }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#CC2027] hover:bg-[#b01b21] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
                     >
-                      {f.label}
+                      <Plus className="w-4 h-4" />
+                      <span>Agregar Video</span>
                     </button>
-                  ))}
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {visibleVideos.map(v => (
-                  <button
-                    key={v.id}
-                    type="button"
+                {visibleVideos.map((v: any) => (
+                  <div
+                    key={v.dbId || v.id}
                     onClick={() => setActiveVideo(v)}
                     className="group text-left rounded-2xl bg-white border border-gray-200 hover:border-[#CC2027] shadow-2xs hover:shadow-md overflow-hidden transition-all flex flex-col justify-between cursor-pointer"
                   >
@@ -1789,6 +1958,16 @@ export default function FuturoMundial({ setView }: FuturoMundialProps) {
                         <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-black/75 backdrop-blur-xs text-white text-[11px] font-semibold">
                           {v.badge}
                         </span>
+                        {isAdminUser && v.isCustom && v.dbId && (
+                          <button
+                            type="button"
+                            onClick={(e) => handleDeleteCustomVideo(v.dbId, e)}
+                            className="absolute top-3 right-3 p-1.5 rounded-lg bg-black/70 hover:bg-red-600 text-white transition-colors cursor-pointer"
+                            title="Eliminar video"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
 
                       <div className="p-5 space-y-2">
@@ -1807,7 +1986,7 @@ export default function FuturoMundial({ setView }: FuturoMundialProps) {
                         Ver video <ChevronRight className="w-3.5 h-3.5" />
                       </span>
                     </div>
-                  </button>
+                  </div>
                 ))}
               </div>
             </section>
@@ -1815,6 +1994,128 @@ export default function FuturoMundial({ setView }: FuturoMundialProps) {
         })()}
 
       </main>
+
+      {/* Modal Agregar Video de YouTube (Solo Admin) */}
+      {showAddVideoModal && (
+        <div
+          className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowAddVideoModal(false)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border border-gray-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Video className="w-5 h-5 text-[#CC2027]" />
+                <h3 className="text-base font-bold text-gray-900">Agregar Video de YouTube</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddVideoModal(false)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-800 hover:bg-gray-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddCustomVideo} className="p-6 space-y-4">
+              {videoFormError && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700">
+                  {videoFormError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+                  Enlace de YouTube *
+                </label>
+                <div className="relative">
+                  <Link2 className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    required
+                    value={newVideoUrl}
+                    onChange={(e) => setNewVideoUrl(e.target.value)}
+                    placeholder="https://www.youtube.com/watch?v=..."
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs sm:text-sm focus:outline-none focus:bg-white focus:border-[#CC2027]"
+                  />
+                </div>
+              </div>
+
+              {extractYouTubeId(newVideoUrl) && (
+                <div className="rounded-xl overflow-hidden border border-gray-200 aspect-video bg-gray-900">
+                  <img
+                    src={`https://img.youtube.com/vi/${extractYouTubeId(newVideoUrl)}/hqdefault.jpg`}
+                    alt="Vista previa"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+                  Título del Video *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newVideoTitle}
+                  onChange={(e) => setNewVideoTitle(e.target.value)}
+                  placeholder="Ej: Novedades Gemini 4 y Agentes en Producción"
+                  className="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs sm:text-sm focus:outline-none focus:bg-white focus:border-[#CC2027]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+                  Categoría
+                </label>
+                <select
+                  value={newVideoCat}
+                  onChange={(e) => setNewVideoCat(e.target.value as any)}
+                  className="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs sm:text-sm focus:outline-none focus:bg-white focus:border-[#CC2027]"
+                >
+                  <option value="news">Noticias y Divulgación IA</option>
+                  <option value="harness">Harness y Hooks</option>
+                  <option value="mcp">MCP y Agentes</option>
+                  <option value="wef">WEF Empleo</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-1.5">
+                  Descripción breve (opcional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={newVideoDesc}
+                  onChange={(e) => setNewVideoDesc(e.target.value)}
+                  placeholder="De qué trata este video..."
+                  className="w-full px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs sm:text-sm focus:outline-none focus:bg-white focus:border-[#CC2027] resize-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddVideoModal(false)}
+                  className="px-4 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingVideo}
+                  className="px-5 py-2.5 rounded-xl bg-[#CC2027] hover:bg-[#b01b21] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                >
+                  {isSavingVideo ? 'Guardando...' : 'Publicar Video'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Modal Reproductor de Video */}
       {activeVideo && (
