@@ -3048,6 +3048,38 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
         );
       })()}
 
+      {/* Lightbox global de vista previa de imagen (Evidencias y Jurado/Invitados) */}
+      {previewEvidence && (
+        <div
+          className="fixed inset-0 z-[90] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPreviewEvidence(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-4xl w-full overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-gray-900 truncate">{previewEvidence.name}</div>
+                {previewEvidence.comment && (
+                  <div className="text-xs text-gray-500 truncate">{previewEvidence.comment}</div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewEvidence(null)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-800 hover:bg-gray-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="bg-gray-950 flex items-center justify-center max-h-[75vh] overflow-auto">
+              <img src={previewEvidence.url} alt={previewEvidence.name} className="max-h-[75vh] w-auto object-contain" />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Subheader Institucional / Cronograma Oficial Prosur (solo en acceso y participantes) */}
       {(!currentUser || currentUser.role === 'participant') && (
       <div className="bg-white border-b border-gray-200/90 shadow-2xs">
@@ -6085,38 +6117,6 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                     </div>
                   )}
                 </div>
-
-                {/* Lightbox de vista previa de imagen */}
-                {previewEvidence && (
-                  <div
-                    className="fixed inset-0 z-[80] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
-                    onClick={() => setPreviewEvidence(null)}
-                  >
-                    <div
-                      className="bg-white rounded-2xl max-w-4xl w-full overflow-hidden shadow-2xl"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between gap-4">
-                        <div className="min-w-0">
-                          <div className="text-sm font-bold text-gray-900 truncate">{previewEvidence.name}</div>
-                          {previewEvidence.comment && (
-                            <div className="text-xs text-gray-500 truncate">{previewEvidence.comment}</div>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setPreviewEvidence(null)}
-                          className="p-1.5 rounded-lg text-gray-400 hover:text-gray-800 hover:bg-gray-100 cursor-pointer"
-                        >
-                          <X className="w-5 h-5" />
-                        </button>
-                      </div>
-                      <div className="bg-gray-950 flex items-center justify-center max-h-[75vh] overflow-auto">
-                        <img src={previewEvidence.url} alt={previewEvidence.name} className="max-h-[75vh] w-auto object-contain" />
-                      </div>
-                    </div>
-                  </div>
-                )}
               </div>
             );
           })()}
@@ -6394,6 +6394,71 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
                     </div>
                   )}
 
+                  {(() => {
+                    const evList = evaluatingProject.evidences || [];
+                    const imgs = evList.filter(e => e.type === 'image');
+                    const files = evList.filter(e => e.type !== 'image');
+                    if (evList.length === 0) return null;
+                    return (
+                      <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-gray-600 flex items-center gap-1.5">
+                            <ImageIcon className="w-3.5 h-3.5 text-[#CC2027]" />
+                            Evidencias y Archivos ({evList.length})
+                          </span>
+                        </div>
+
+                        {imgs.length > 0 && (
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                            {imgs.map(ev => (
+                              <button
+                                key={ev.id}
+                                type="button"
+                                onClick={() => setPreviewEvidence(ev)}
+                                className="group text-left rounded-xl overflow-hidden border border-gray-200 bg-white hover:border-[#CC2027] transition-all cursor-pointer"
+                              >
+                                <div className="relative h-24 bg-gray-100 overflow-hidden">
+                                  <img src={ev.url} alt={ev.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
+                                    <Eye className="w-4 h-4 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                                  </div>
+                                </div>
+                                {ev.comment && (
+                                  <div className="px-2.5 py-1.5 text-[11px] text-gray-600 truncate" title={ev.comment}>
+                                    {ev.comment}
+                                  </div>
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        {files.length > 0 && (
+                          <div className="space-y-1.5">
+                            {files.map(ev => (
+                              <a
+                                key={ev.id}
+                                href={ev.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-gray-200 hover:border-gray-300 text-xs"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <Paperclip className="w-3.5 h-3.5 text-[#CC2027] shrink-0" />
+                                  <div className="min-w-0">
+                                    <div className="font-semibold text-gray-900 truncate">{ev.name}</div>
+                                    {ev.comment && <div className="text-[11px] text-gray-500 truncate">{ev.comment}</div>}
+                                  </div>
+                                </div>
+                                <Download className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                              </a>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
                   <div className="flex flex-wrap items-center gap-2">
                     {currentUser?.role === 'admin' && (
                       <button
@@ -6548,6 +6613,38 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
           </div>
         );
       })()}
+
+      {/* Lightbox global de vista previa de imagen (Evidencias y Jurado/Invitados) */}
+      {previewEvidence && (
+        <div
+          className="fixed inset-0 z-[90] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPreviewEvidence(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-4xl w-full overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 border-b border-gray-100 flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-gray-900 truncate">{previewEvidence.name}</div>
+                {previewEvidence.comment && (
+                  <div className="text-xs text-gray-500 truncate">{previewEvidence.comment}</div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewEvidence(null)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-800 hover:bg-gray-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="bg-gray-950 flex items-center justify-center max-h-[75vh] overflow-auto">
+              <img src={previewEvidence.url} alt={previewEvidence.name} className="max-h-[75vh] w-auto object-contain" />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal de Edición de Proyecto / Usuario para Administrador */}
       {editingProject && (
