@@ -196,7 +196,7 @@ export default function FuturoMundial({ setView }: FuturoMundialProps) {
   const [activeFilter, setActiveFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeSection, setActiveSection] = useState<'all' | 'ia-2026' | 'harness' | 'wef' | 'videos'>('ia-2026');
-  const [videoCategory, setVideoCategory] = useState<'all' | 'harness' | 'mcp' | 'wef'>('all');
+  const [videoCategory, setVideoCategory] = useState<'all' | 'news' | 'harness' | 'mcp' | 'wef'>('all');
   const [activeVideo, setActiveVideo] = useState<{ id: string; title: string; source: string; desc: string } | null>(null);
   const [selectedLayer, setSelectedLayer] = useState<number>(0);
   const [selectedHookEvent, setSelectedHookEvent] = useState<string>('PreToolUse');
@@ -1638,6 +1638,46 @@ export default function FuturoMundial({ setView }: FuturoMundialProps) {
         {(activeSection === 'all' || activeSection === 'videos') && (() => {
           const VIDEOS_CATALOG = [
             {
+              id: '0VKqY8af-OA',
+              cat: 'news' as const,
+              badge: 'Noticias IA · Español',
+              title: 'Los Agentes Autónomos YA PIENSAN durante HORAS... ¿Qué va a pasar?',
+              source: 'Dot CSV (Carlos Santana) · YouTube',
+              desc: 'Análisis en español sobre el salto de los chatbots a los agentes autónomos de largo horizonte capaces de investigar, planear y ejecutar tareas completas.'
+            },
+            {
+              id: 'zEwCxAI81Xs',
+              cat: 'news' as const,
+              badge: 'Estrategia IA · Español',
+              title: 'La IA ya no sorprende: así hay que usarla ahora',
+              source: 'Carlos Santana (@DotCSV) · YouTube',
+              desc: 'Cómo pasar de probar herramientas por novedad a integrar la inteligencia artificial en procesos reales de negocio y productividad diaria.'
+            },
+            {
+              id: 'p3QoYt_ewSo',
+              cat: 'news' as const,
+              badge: 'Formación IA · Español',
+              title: 'IA en 2026: Agentes, Automatización y Flujos de Trabajo',
+              source: 'Jon Hernández y Romuald Fons · YouTube',
+              desc: 'Guía práctica en español sobre cómo delegar tareas complejas, automatizar procesos y aprovechar agentes de IA en el entorno laboral.'
+            },
+            {
+              id: 'uwTMuFvSQtw',
+              cat: 'news' as const,
+              badge: 'Tendencias Globales',
+              title: "We've Finally Entered the Era of AI Agents!",
+              source: 'Matt Wolfe · YouTube',
+              desc: 'Panorama de la nueva ola de agentes de IA en 2026 y cómo las plataformas están pasando de responder preguntas a operar software.'
+            },
+            {
+              id: '9OQ5vaYbGV0',
+              cat: 'news' as const,
+              badge: 'Resumen Ecosistema',
+              title: "Google's AI endgame is here… everything you missed at I/O 2026",
+              source: 'Fireship · YouTube',
+              desc: 'Resumen ágil de las novedades del ecosistema Google AI, modelos frontera y capacidades agénticas presentadas en 2026.'
+            },
+            {
               id: '2dx5CPPRsM4',
               cat: 'harness' as const,
               badge: 'Harness & Agentes',
@@ -1706,6 +1746,7 @@ export default function FuturoMundial({ setView }: FuturoMundialProps) {
                 <div className="flex flex-wrap gap-1.5 bg-gray-100 p-1 rounded-xl border border-gray-200 shrink-0">
                   {[
                     { id: 'all', label: 'Todos' },
+                    { id: 'news', label: 'Noticias y Divulgación IA' },
                     { id: 'harness', label: 'Harness y Hooks' },
                     { id: 'mcp', label: 'MCP y Agentes' },
                     { id: 'wef', label: 'WEF Empleo' }
