@@ -392,6 +392,13 @@ const authApi = async (path: string, body: any) => {
 };
 
 export default function ProjectPortal({ onBack, initialCategory }: ProjectPortalProps) {
+  const isUserInProject = (p: ProjectData | null | undefined, email: string) => {
+    if (!p || !email) return false;
+    const target = email.toLowerCase().trim();
+    if (p.userId && p.userId.toLowerCase().trim() === target) return true;
+    return (p.members || []).some(m => m?.email && m.email.toLowerCase().trim() === target);
+  };
+
   const [adminViewingProject, setAdminViewingProject] = useState(false);
   const [currentUser, setCurrentUser] = useState<{ email: string; name: string; role: 'participant' | 'admin' | 'guest'; companyId: string; twoFactorEnabled?: boolean; avatar?: string } | null>(() => {
     const saved = localStorage.getItem('prosur_portal_user');
@@ -764,9 +771,9 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
         }
       });
 
-      // 5. Vincular el proyecto activo del usuario actual
+      // 5. Vincular el proyecto activo del usuario actual (como titular o como integrante)
       if (currentUser && currentUser.role === 'participant') {
-        const userProjects = merged.filter(p => p.userId?.toLowerCase() === currentUser.email.toLowerCase());
+        const userProjects = merged.filter(p => isUserInProject(p, currentUser.email));
         const savedCurrent = localStorage.getItem('prosur_current_project');
         let currentProjId = '';
         if (savedCurrent) {
@@ -979,9 +986,9 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
   const handleSaveProject = async () => {
     const projectToSave = sanitizeProject({
       ...project,
-      userId: currentUser?.role === 'admin'
-        ? (project.userId || currentUser?.email || 'usuario-local')
-        : (currentUser?.email || project.userId || 'usuario-local'),
+      userId: (project.userId && project.userId !== 'local-user' && project.userId !== 'usuario-local')
+        ? project.userId
+        : (currentUser?.email || 'usuario-local'),
       updatedAt: new Date().toISOString()
     });
 
@@ -1370,7 +1377,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
       }
 
       // Cargar proyecto existente (activo guardado o primero del usuario)
-      const userProjects = allProjects.filter(p => p.userId?.toLowerCase().trim() === normalizedEmail);
+      const userProjects = allProjects.filter(p => isUserInProject(p, normalizedEmail));
       const savedCurrent = localStorage.getItem('prosur_current_project');
       let currentProjId = '';
       if (savedCurrent) {
@@ -5039,7 +5046,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
           {/* Barra de Navegación de Proyectos del Participante */}
           {currentUser?.role === 'participant' && (() => {
             const myProjects = (allProjects || []).filter(
-              p => p && p.userId && p.userId.toLowerCase().trim() === currentUser.email?.toLowerCase().trim()
+              p => isUserInProject(p, currentUser.email || '')
             );
             return (
               <div className="bg-white rounded-2xl border border-gray-200 shadow-xs p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
