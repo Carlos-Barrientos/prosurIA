@@ -1904,18 +1904,35 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
       const code = Math.floor(100000 + Math.random() * 900000).toString();
       setRecoverCode(code);
 
-      const res = await fetch('/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: email,
-          subject: 'Código de Recuperación de Contraseña — Reto IA Grupo Prosur',
-          text: `Hola ${foundUser?.name || ''},\n\nTu código de verificación para restablecer tu contraseña en el Portal Reto IA es: ${code}\n\nIngresa este código en la pantalla de recuperación junto con tu nueva contraseña.\n\nGerencia de Mejora Continua — Grupo Prosur`,
-          html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;color:#111827;"><div style="border-top:4px solid #CC2027;padding:24px;border:1px solid #e5e7eb;border-radius:10px;"><p style="margin:0 0 12px;">Hola <strong>${foundUser?.name || ''}</strong>,</p><p style="margin:0 0 16px;">Tu código de verificación para restablecer tu contraseña en el <strong>Portal Reto IA Grupo Prosur</strong> es:</p><div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:16px;text-align:center;font-size:28px;font-weight:bold;letter-spacing:6px;color:#CC2027;margin-bottom:16px;">${code}</div><p style="margin:0;font-size:12px;color:#6b7280;">Si no solicitaste este cambio, puedes ignorar este mensaje.</p></div></div>`
-        })
-      });
+      const emailPayload = {
+        to: email,
+        subject: 'Código de Recuperación de Contraseña — Reto IA Grupo Prosur',
+        text: `Hola ${foundUser?.name || ''},\n\nTu código de verificación para restablecer tu contraseña en el Portal Reto IA es: ${code}\n\nIngresa este código en la pantalla de recuperación junto con tu nueva contraseña.\n\nGerencia de Mejora Continua — Grupo Prosur`,
+        html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;color:#111827;"><div style="border-top:4px solid #CC2027;padding:24px;border:1px solid #e5e7eb;border-radius:10px;"><p style="margin:0 0 12px;">Hola <strong>${foundUser?.name || ''}</strong>,</p><p style="margin:0 0 16px;">Tu código de verificación para restablecer tu contraseña en el <strong>Portal Reto IA Grupo Prosur</strong> es:</p><div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:16px;text-align:center;font-size:28px;font-weight:bold;letter-spacing:6px;color:#CC2027;margin-bottom:16px;">${code}</div><p style="margin:0;font-size:12px;color:#6b7280;">Si no solicitaste este cambio, puedes ignorar este mensaje.</p></div></div>`
+      };
 
-      if (!res.ok) {
+      let emailSent = false;
+      try {
+        const res = await fetch('/api/send-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(emailPayload)
+        });
+        emailSent = res.ok;
+      } catch {
+        emailSent = false;
+      }
+
+      if (!emailSent) {
+        const { data: fnData, error: fnErr } = await supabase.functions.invoke('send-email', {
+          body: emailPayload
+        });
+        if (!fnErr && fnData?.success) {
+          emailSent = true;
+        }
+      }
+
+      if (!emailSent) {
         setRecoverStatusMsg({
           type: 'error',
           text: 'El servicio de correo automático no está disponible en este momento. Escríbenos por WhatsApp (667 200 5343) o a gerencia.mejoracontinua@prosur.com.mx para restablecerla al instante.'
