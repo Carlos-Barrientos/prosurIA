@@ -653,13 +653,18 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
               phone: m.phone || ''
             }));
 
-            const projectMilestones = allMilestones.filter((ms: any) => ms.project_id === p.id).map((ms: any) => ({
+            const dbMilestones = allMilestones.filter((ms: any) => ms.project_id === p.id).map((ms: any) => ({
               id: ms.id,
               title: ms.title || '',
               date: ms.date || '',
               description: ms.description || '',
               completed: Boolean(ms.completed)
             }));
+            const projectMilestones = dbMilestones.length > 0
+              ? dbMilestones
+              : (Array.isArray(p.compliance_checks?._milestones) && p.compliance_checks._milestones.length > 0
+                  ? p.compliance_checks._milestones
+                  : []);
 
             return sanitizeProject({
               id: p.id,
@@ -787,6 +792,17 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
         }
       }
 
+      // Cargar lista de correos eliminados para evitar que cachés viejas los resuciten
+      const deletedEmailsSet = new Set<string>();
+      try {
+        const delRaw = localStorage.getItem('prosur_deleted_users');
+        if (delRaw) {
+          (JSON.parse(delRaw) || []).forEach((em: string) => {
+            if (em) deletedEmailsSet.add(em.toLowerCase().trim());
+          });
+        }
+      } catch {}
+
       // 6. Cargar y sincronizar usuarios registrados
       let localUsers: RegisteredUser[] = [];
       const savedUsers = localStorage.getItem('prosur_all_users_db');
@@ -815,14 +831,12 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
         userMap.set(admin.email.toLowerCase().trim(), admin);
       });
 
-      // 2. Cargar usuarios locales y de backend
-      localUsers.forEach(u => { if (u && u.email) userMap.set(u.email.toLowerCase().trim(), u); });
-      backendUsers.forEach(u => { if (u && u.email) userMap.set(u.email.toLowerCase().trim(), u); });
-
-      // 3. Intentar sincronizar usuarios de Supabase si la tabla existe
+      // 2. Intentar sincronizar usuarios de Supabase como fuente de verdad
+      let supabaseUsersLoaded = false;
       try {
         const { data: sUsers, error: sErr } = await supabase.from('registered_users').select('*');
         if (!sErr && sUsers && Array.isArray(sUsers)) {
+          supabaseUsersLoaded = true;
           let avatarMap: Record<string, string> = {};
           try { avatarMap = JSON.parse(localStorage.getItem('prosur_user_avatars') || '{}'); } catch { avatarMap = {}; }
           let avatarMapChanged = false;
@@ -830,10 +844,11 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
           sUsers.forEach((su: any) => {
             if (su && su.email) {
               const suEmail = su.email.toLowerCase().trim();
+              if (deletedEmailsSet.has(suEmail)) return;
               const rawTargets: string[] = Array.isArray(su.target_companies) ? su.target_companies : [];
               const pwEntry = rawTargets.find(t => typeof t === 'string' && t.startsWith('__pw__:'));
               const cleanTargets = rawTargets.filter(t => typeof t === 'string' && !t.startsWith('__pw__:'));
-              const existingCached = userMap.get(suEmail);
+              const existingCached = [...localUsers, ...backendUsers].find(lu => lu.email?.toLowerCase().trim() === suEmail);
               const finalPassword = pwEntry ? pwEntry.replace('__pw__:', '') : (existingCached?.password || '');
               const finalAvatar = su.avatar_url || existingCached?.avatar || avatarMap[suEmail] || undefined;
 
@@ -880,35 +895,23 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
               }
             }
           }
-
-          // Si hay usuarios en localStorage o backend que no están en Supabase, subirlos automáticamente
-          const missingInSupabase = [...localUsers, ...backendUsers].filter(lu => 
-            lu && lu.email && !sUsers.some((su: any) => su.email?.toLowerCase().trim() === lu.email.toLowerCase().trim())
-          );
-          if (missingInSupabase.length > 0) {
-            for (const u of missingInSupabase) {
-              const targetsWithPw = [...(u.targetCompanies || [])].filter(t => !t.startsWith('__pw__:'));
-              if (u.password) {
-                targetsWithPw.push(`__pw__:${u.password}`);
-              }
-              await supabase.from('registered_users').upsert({
-                id: u.id || ('user-' + u.email.replace(/[^a-zA-Z0-9]/g, '_')),
-                email: u.email,
-                name: u.name,
-                role: u.role || 'participant',
-                company_id: u.companyId,
-                category_id: u.categoryId,
-                target_companies: targetsWithPw,
-                registered_at: u.registeredAt || new Date().toISOString(),
-                ...(typeof u.twoFactorEnabled === 'boolean' ? { two_factor_enabled: u.twoFactorEnabled } : {}),
-                ...(typeof u.emailVerified === 'boolean' ? { email_verified: u.emailVerified } : {}),
-                ...(u.avatar ? { avatar_url: u.avatar } : {})
-              });
-            }
-          }
         }
       } catch (e) {
         // Supabase registered_users opcional
+      }
+
+      // Solo si Supabase no respondió, usar usuarios locales y de backend
+      if (!supabaseUsersLoaded) {
+        localUsers.forEach(u => {
+          if (u && u.email && !deletedEmailsSet.has(u.email.toLowerCase().trim())) {
+            userMap.set(u.email.toLowerCase().trim(), u);
+          }
+        });
+        backendUsers.forEach(u => {
+          if (u && u.email && !deletedEmailsSet.has(u.email.toLowerCase().trim())) {
+            userMap.set(u.email.toLowerCase().trim(), u);
+          }
+        });
       }
 
       // 4. Si el usuario actual está en sesión, registrarlo si no está
@@ -926,58 +929,30 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
         }
       }
 
-      // 5. Extraer usuarios de los proyectos guardados si no existen en la lista
-      merged.forEach(p => {
-        if (p.userId && p.userId.includes('@')) {
-          const cleanEmail = p.userId.toLowerCase().trim();
-          if (!userMap.has(cleanEmail)) {
-            userMap.set(cleanEmail, {
-              id: 'user-' + cleanEmail.replace(/[^a-zA-Z0-9]/g, '_'),
-              email: cleanEmail,
-              name: p.members[0]?.name || p.title || cleanEmail.split('@')[0],
-              role: 'participant',
-              companyId: p.companyId,
-              categoryId: p.categoryId,
-              targetCompanies: p.targetCompanies,
-              registeredAt: p.updatedAt
-            });
+      // 5. Extraer usuarios de los proyectos guardados solo si no fueron eliminados y Supabase no respondió
+      if (!supabaseUsersLoaded) {
+        merged.forEach(p => {
+          if (p.userId && p.userId.includes('@')) {
+            const cleanEmail = p.userId.toLowerCase().trim();
+            if (!deletedEmailsSet.has(cleanEmail) && !userMap.has(cleanEmail)) {
+              userMap.set(cleanEmail, {
+                id: 'user-' + cleanEmail.replace(/[^a-zA-Z0-9]/g, '_'),
+                email: cleanEmail,
+                name: p.members[0]?.name || p.title || cleanEmail.split('@')[0],
+                role: 'participant',
+                companyId: p.companyId,
+                categoryId: p.categoryId,
+                targetCompanies: p.targetCompanies,
+                registeredAt: p.updatedAt
+              });
+            }
           }
-        }
-      });
+        });
+      }
 
       const mergedUsers = Array.from(userMap.values());
       setAllUsers(mergedUsers);
       localStorage.setItem('prosur_all_users_db', JSON.stringify(mergedUsers));
-
-      // 6. Sincronizar usuarios al backend local si no estaban guardados en disco
-      mergedUsers.forEach(u => {
-        if (!backendUsers.some(bu => bu.email?.toLowerCase() === u.email?.toLowerCase())) {
-          fetch('/api/users', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(u)
-          }).catch(() => {});
-        }
-      });
-
-      // 7. Intentar sincronizar usuarios a Supabase
-      try {
-        supabase.from('registered_users').upsert(
-          mergedUsers.map(u => ({
-            id: u.id,
-            email: u.email,
-            name: u.name,
-            role: u.role,
-            company_id: u.companyId,
-            category_id: u.categoryId,
-            target_companies: u.targetCompanies || [],
-            registered_at: u.registeredAt || new Date().toISOString(),
-            ...(typeof u.twoFactorEnabled === 'boolean' ? { two_factor_enabled: u.twoFactorEnabled } : {}),
-            ...(typeof u.emailVerified === 'boolean' ? { email_verified: u.emailVerified } : {}),
-            ...(u.avatar ? { avatar_url: u.avatar } : {})
-          }))
-        ).catch(() => {});
-      } catch (e) {}
     }
 
     loadProjectsAndUsers();
@@ -1037,7 +1012,8 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
           _demoIsoDate: projectToSave.demoIsoDate || '',
           _demoMeetingLink: projectToSave.demoMeetingLink || '',
           _demoNotes: projectToSave.demoNotes || '',
-          _demoReminderSent: Boolean(projectToSave.demoReminderSent)
+          _demoReminderSent: Boolean(projectToSave.demoReminderSent),
+          _milestones: projectToSave.milestones || []
         },
         security_checks: projectToSave.securityChecks,
         evidences: projectToSave.evidences || [],
@@ -1065,19 +1041,26 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
           );
         }
 
-        // Sincronizar avances y bitácora a Supabase
+        // Sincronizar avances y bitácora a Supabase (IDs únicos por proyecto para evitar colisión m1/m2/m3)
         if (projectToSave.milestones && projectToSave.milestones.length > 0) {
           await supabase.from('project_milestones').delete().eq('project_id', projectToSave.id);
-          await supabase.from('project_milestones').insert(
-            projectToSave.milestones.map(ms => ({
-              id: ms.id || ('ms-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6)),
-              project_id: projectToSave.id,
-              title: ms.title || '',
-              date: ms.date || '',
-              description: ms.description || '',
-              completed: Boolean(ms.completed)
-            }))
+          const { error: msErr } = await supabase.from('project_milestones').insert(
+            projectToSave.milestones.map((ms, idx) => {
+              const rawId = ms.id || `ms-${Date.now()}-${idx}`;
+              const uniqueId = rawId.startsWith(`${projectToSave.id}__`) ? rawId : `${projectToSave.id}__${rawId}`;
+              return {
+                id: uniqueId,
+                project_id: projectToSave.id,
+                title: ms.title || '',
+                date: ms.date || '',
+                description: ms.description || '',
+                completed: Boolean(ms.completed)
+              };
+            })
           );
+          if (msErr) {
+            console.error('Supabase project_milestones insert error:', msErr);
+          }
         }
 
         setHasUnsavedChanges(false);
@@ -2047,7 +2030,15 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
 
     if (!window.confirm(confirmMsg)) return;
 
-    // 1. Eliminar usuario de estado y localStorage
+    // 1. Eliminar usuario de estado y localStorage + registrar en lista de eliminados
+    try {
+      const delList: string[] = JSON.parse(localStorage.getItem('prosur_deleted_users') || '[]');
+      if (!delList.includes(targetEmail)) {
+        delList.push(targetEmail);
+        localStorage.setItem('prosur_deleted_users', JSON.stringify(delList));
+      }
+    } catch {}
+
     const updatedUsers = allUsers.filter(u => u.id !== userEmailOrId && u.email?.toLowerCase().trim() !== targetEmail);
     setAllUsers(updatedUsers);
     localStorage.setItem('prosur_all_users_db', JSON.stringify(updatedUsers));
@@ -2067,7 +2058,7 @@ export default function ProjectPortal({ onBack, initialCategory }: ProjectPortal
 
     // 3. Eliminar de Supabase
     try {
-      await supabase.from('registered_users').delete().eq('email', targetEmail);
+      await supabase.from('registered_users').delete().ilike('email', targetEmail);
       if (targetUser?.id) {
         await supabase.from('registered_users').delete().eq('id', targetUser.id);
       }
